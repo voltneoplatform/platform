@@ -35,6 +35,8 @@ for line in sys.stdin:
     except ValueError:
         continue
     status = e.get("status", 0)
+    if not isinstance(status, int):
+        continue
     if status >= 400 or e.get("err_id"):
         r = e.get("request", {})
         print(f'{e.get("ts", 0):.0f} {status} {r.get("method", "")} {r.get("uri", "").split("?")[0]} '
@@ -42,6 +44,18 @@ for line in sys.stdin:
 PY
 remote_copy "$work/requests.py" "$user@$SERVER_IP:/tmp/requests.py"
 show "Requests answered 4xx/5xx (last ${HOURS:-6} h)" "$(dc "docker compose logs --no-color --since ${HOURS:-6}h caddy 2>&1 | python3 /tmp/requests.py | tail -30; rm -f /tmp/requests.py" 2>&1)"
+cat >"$work/certs.sh" <<'SH'
+# Which addresses Caddy serves with a valid certificate (checked on the server itself).
+for h in $(sed -n "s/^\(ADMIN\|API\)_HOST='\(.*\)'$/\2/p" /opt/voltneo/.env); do
+  if curl -sS -o /dev/null --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" 2>/dev/null; then
+    echo "$h: valid"
+  else
+    echo "$h: no valid certificate"
+  fi
+done
+SH
+remote_copy "$work/certs.sh" "$user@$SERVER_IP:/tmp/certs.sh"
+show "Certificates" "$(dc "bash /tmp/certs.sh; rm -f /tmp/certs.sh" 2>&1)"
 show "Caddy errors (last ${HOURS:-6} h)" "$(dc "docker compose logs --no-color --since ${HOURS:-6}h caddy 2>&1 | grep -iE '\"level\":\"(error|warn)\"' | tail -15" 2>&1)"
 
 # File storage round trip from inside the API container, with its own settings.

@@ -54,6 +54,15 @@ docker compose up -d --remove-orphans --wait --wait-timeout 180 || {
   fi
   exit 1
 }
+# Caddy stops asking for a certificate after repeated failures (for example while
+# the DNS still pointed elsewhere, 28 Nov 2026). If it does not serve a valid
+# certificate for each address, restart it so it asks again.
+for host in $(sed -n "s/^\(ADMIN\|API\)_HOST='\(.*\)'$/\2/p" .env); do
+  if ! curl -sS -o /dev/null --max-time 10 --resolve "$host:443:127.0.0.1" "https://$host/" 2>/dev/null; then
+    echo "No valid certificate for $host yet; Caddy restarts to ask again"
+    restart_caddy=1
+  fi
+done
 if [ -n "${restart_caddy:-}" ]; then
   docker compose restart caddy
 fi
