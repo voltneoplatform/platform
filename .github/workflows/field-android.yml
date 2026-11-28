@@ -20,15 +20,19 @@ permissions:
 
 jobs:
   apk:
-    name: Build APK
+    name: Build APK (${{ matrix.site }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # Founder, 28 Nov 2026 (T143): one APK for the test site and one for
+    # production. The test APK is a separate app ("… (Test)", package
+    # com.voltneo.field.test) so both can sit on the same phone.
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [test, production]
     env:
-      # The API address baked into the app: the hosted test site (T82) unless
-      # the repository variable FIELD_API_URL says otherwise. The test-site
-      # banner shows while DEPLOYMENT is staging.
-      EXPO_PUBLIC_API_URL: ${{ vars.FIELD_API_URL || 'https://api.voltcompany.in' }}
-      EXPO_PUBLIC_DEPLOYMENT: ${{ vars.FIELD_DEPLOYMENT || 'staging' }}
+      EXPO_PUBLIC_API_URL: ${{ matrix.site == 'production' && 'https://api.voltcompany.in' || 'https://api-test.voltcompany.in' }}
+      EXPO_PUBLIC_DEPLOYMENT: ${{ matrix.site == 'production' && 'production' || 'staging' }}
       EXPO_NO_TELEMETRY: '1'
     steps:
       - uses: actions/checkout@v5
@@ -51,6 +55,13 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @voltneo/shared run build
 
+      - name: Name the test app apart
+        if: matrix.site == 'test'
+        working-directory: apps/field
+        run: |
+          jq '.expo.name += " (Test)" | .expo.android.package += ".test" | .expo.scheme += "test"' app.json > app.tmp.json
+          mv app.tmp.json app.json
+
       - name: Generate the Android project
         working-directory: apps/field
         run: pnpm exec expo prebuild --platform android --no-install
@@ -64,6 +75,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: voltneo-field-${{ github.sha }}
+          name: voltneo-field-${{ matrix.site }}-${{ github.sha }}
           path: apps/field/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30

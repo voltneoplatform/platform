@@ -1,6 +1,7 @@
-# Read-only health report for the test site (containers, recent errors, file
-# storage). Runs on demand from the Actions tab, or on a push to hosting-diagnose.
-name: Diagnose test site
+# Read-only health report (containers, recent errors, file storage) for the test
+# site, or production when chosen. Runs on demand from the Actions tab, or on a
+# push to hosting-diagnose (test site).
+name: Diagnose hosting
 
 on:
   workflow_dispatch:
@@ -8,11 +9,16 @@ on:
       hours:
         description: How many hours of logs to scan
         default: '6'
+      site:
+        description: Which site
+        type: choice
+        options: [test, production]
+        default: test
   push:
     branches: [hosting-diagnose]
 
 concurrency:
-  group: hosting-staging
+  group: hosting-${{ inputs.site == 'production' && 'production' || 'staging' }}
   cancel-in-progress: false
 
 permissions:
@@ -27,6 +33,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       HOURS: ${{ inputs.hours || '6' }}
+      DEPLOY_CONF: ${{ inputs.site == 'production' && 'production.conf' || 'staging.conf' }}
     steps:
       - uses: actions/checkout@v5
       - run: deploy/aws/diagnose.sh

@@ -1,0 +1,115 @@
+# Puts a release on production (founder, 28 Nov 2026, T143): real drivers and
+# real money, at admin.voltcompany.in and api.voltcompany.in. Never runs on its
+# own: the founder starts it from the Actions tab ("Run workflow"), after the
+# same commit has run on the test site. The first run also creates the
+# production server, database and file storage (deploy/aws/provision.sh).
+name: Hosting (production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to release (leave empty for the latest on main)
+        required: false
+
+concurrency:
+  group: hosting-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_BASE: ghcr.io/${{ github.repository_owner }}/platform
+
+jobs:
+  images:
+    name: Build server images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit || 'main' }}
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Only released code
+        # Production runs only commits that are on main (reviewed and tested).
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor HEAD origin/main \
+            || { echo "::error::Commit ${{ steps.sha.outputs.sha }} is not on main"; exit 1; }
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/api.Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_BASE }}-api:${{ steps.sha.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Admin panel image (no test-site banner)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/admin.Dockerfile
+          build-args: DEPLOYMENT=production
+          push: true
+          tags: ${{ env.IMAGE_BASE }}-admin:${{ steps.sha.outputs.sha }}-production
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=admin-production
+          cache-to: type=gha,scope=admin-production,mode=max
+
+  deploy:
+    name: Provision and deploy
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: https://admin.voltcompany.in
+    env:
+      SHA: ${{ needs.images.outputs.sha }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      DEPLOY_CONF: production.conf
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.images.outputs.sha }}
+      - name: Check the deploy key
+        run: |
+          test "$AWS_REGION" = ap-south-1 || { echo "::error::Set the AWS_REGION variable to ap-south-1"; exit 1; }
+          aws sts get-caller-identity --query Arn --output text | grep -q ':user/github-deploy$' \
+            || { echo "::error::AWS_ACCESS_KEY_ID must belong to the github-deploy user"; exit 1; }
+      - name: Create or check the hosting
+        env:
+          SES_TEST_RECIPIENTS: ${{ vars.SES_TEST_RECIPIENTS }}
+        run: deploy/aws/provision.sh
+      - name: Deploy
+        env:
+          API_IMAGE: ${{ env.IMAGE_BASE }}-api:${{ needs.images.outputs.sha }}
+          ADMIN_IMAGE: ${{ env.IMAGE_BASE }}-admin:${{ needs.images.outputs.sha }}-production
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
+          SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
+          # Live Cashfree keys, kept apart from the sandbox keys the test site uses.
+          CASHFREE_APP_ID: ${{ secrets.CASHFREE_LIVE_APP_ID }}
+          CASHFREE_SECRET_KEY: ${{ secrets.CASHFREE_LIVE_SECRET_KEY }}
+          SMSGATEWAYHUB_API_KEY: ${{ secrets.SMSGATEWAYHUB_API_KEY }}
+          FIRST_ADMIN_EMAIL: ${{ vars.FIRST_ADMIN_EMAIL }}
+          FIRST_ADMIN_NAME: ${{ vars.FIRST_ADMIN_NAME }}
+          AUTOPAY_CUSTOMER_EMAIL: ${{ vars.AUTOPAY_CUSTOMER_EMAIL }}
+        run: deploy/aws/deploy.sh
