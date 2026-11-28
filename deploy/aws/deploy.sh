@@ -54,6 +54,13 @@ put() {
 }
 payment=none
 [ -n "${CASHFREE_APP_ID:-}" ] && [ -n "${CASHFREE_SECRET_KEY:-}" ] && payment=cashfree
+# Real money moves only on production (live keys); the test site uses the sandbox.
+cashfree_env=sandbox
+[ "$ENV_NAME" = production ] && cashfree_env=production
+# Production does not start without SMS: receipts and reminders must reach drivers (D16).
+if [ "$ENV_NAME" = production ] && [ -z "${SMSGATEWAYHUB_API_KEY:-}" ]; then
+  fail "Production needs SMS: add the SMSGATEWAYHUB_API_KEY secret in GitHub, then run this again"
+fi
 {
   put NODE_ENV production
   put DEPLOYMENT "$ENV_NAME"
@@ -80,7 +87,7 @@ payment=none
   put PUBLIC_API_URL "https://$API_HOST"
   put PAYMENT_GATEWAY "$payment"
   if [ "$payment" = cashfree ]; then
-    put CASHFREE_ENV sandbox
+    put CASHFREE_ENV "$cashfree_env"
     put CASHFREE_APP_ID "$CASHFREE_APP_ID"
     put CASHFREE_SECRET_KEY "$CASHFREE_SECRET_KEY"
   fi
@@ -100,7 +107,13 @@ payment=none
 } > "$work/.env"
 [ -n "${SMSGATEWAYHUB_API_KEY:-}" ] || notice "SMS" "Off (logged only): add the SMSGATEWAYHUB_API_KEY secret to send SMS through SMSGatewayHub"
 [ -n "${FIRST_ADMIN_EMAIL:-}" ] || notice "First admin" "Not set: add the GitHub variable FIRST_ADMIN_EMAIL to create the first super admin"
-[ "$payment" = cashfree ] || notice "UPI links" "Off: add the CASHFREE_APP_ID and CASHFREE_SECRET_KEY secrets to turn on Cashfree sandbox"
+if [ "$payment" != cashfree ]; then
+  if [ "$ENV_NAME" = production ]; then
+    notice "UPI links" "Off: add the CASHFREE_LIVE_APP_ID and CASHFREE_LIVE_SECRET_KEY secrets (live keys) to the production environment"
+  else
+    notice "UPI links" "Off: add the CASHFREE_APP_ID and CASHFREE_SECRET_KEY secrets to turn on Cashfree sandbox"
+  fi
+fi
 
 # --- Copy and apply ---------------------------------------------------------------
 ssh_access

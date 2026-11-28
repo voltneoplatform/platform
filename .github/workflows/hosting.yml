@@ -71,11 +71,12 @@ jobs:
     timeout-minutes: 60
     environment:
       name: staging
-      url: https://admin.voltcompany.in
+      url: https://admin-test.voltcompany.in
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_REGION: ${{ vars.AWS_REGION }}
+      DEPLOY_CONF: staging.conf
     steps:
       - uses: actions/checkout@v5
         with:
