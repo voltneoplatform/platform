@@ -28,6 +28,7 @@ import {
   type CollectionStage,
   type LatePolicy,
   type NoticeKind,
+  smsLanguage,
 } from '@voltneo/shared';
 import type {
   Agreement,
@@ -425,7 +426,7 @@ export class CollectionsService implements OnModuleInit {
       });
       const counts = { reminders: 0, finalNotices: 0 };
       for (const a of agreements) {
-        const lang = a.driver.language as DriverLanguage;
+        const lang = smsLanguage(a.driver.language as DriverLanguage);
         const t = TEXTS[lang];
         for (const i of a.instalments) {
           if (i.sequence === 0 || !i.dueDate || i.amountPaid >= i.amount) continue;
@@ -867,7 +868,7 @@ export class CollectionsService implements OnModuleInit {
         ip: meta.ip,
         requestId: meta.requestId,
       };
-      const lang = a.driver.language as DriverLanguage;
+      const lang = smsLanguage(a.driver.language as DriverLanguage);
 
       if (dto.action === 'DISABLE') {
         if (!dto.vehicleStationaryConfirmed) {

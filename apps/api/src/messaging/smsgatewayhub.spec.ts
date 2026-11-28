@@ -98,7 +98,7 @@ describe('SMSGatewayHub client', () => {
     });
     expect(calls[1]!.searchParams.get('channel')).toBe('OTP');
     expect(calls[1]!.searchParams.get('text')).toBe(
-      'Volt Neo: Your sign-in code is 482913. It expires in 5 minutes. Do not share it with anyone.',
+      'Your sign-in code is 482913. It expires in 5 minutes. Do not share it with anyone.',
     );
   });
 

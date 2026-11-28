@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ageOn,
+  smsLanguage,
   geotagProblem,
   mapLink,
   onboardingStage,
@@ -154,5 +155,13 @@ describe('referral codes', () => {
   it('formats driver and referrer IDs', () => {
     expect(driverCode(12)).toBe('VND-000012');
     expect(referrerCode(3)).toBe('REF-000003');
+  });
+});
+
+describe('SMS language (founder, 29 Nov 2026)', () => {
+  it('sends every SMS in English for now', () => {
+    expect(smsLanguage('EN')).toBe('EN');
+    expect(smsLanguage('BN')).toBe('EN');
+    expect(smsLanguage('HI')).toBe('EN');
   });
 });

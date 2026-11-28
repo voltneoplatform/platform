@@ -228,16 +228,16 @@ const EN: Texts = {
   receiptEmailNote:
     'Your receipt is attached as a PDF. Volt Neo will never ask you for a code or password by email.',
   receiptSms: (p) =>
-    `Volt Neo: Received ${rs(p.amount)} for agreement ${p.agreement} on ${p.date}. Receipt ${p.receipt}. Still to pay: ${rs(p.balance)}.`,
+    `Received ${rs(p.amount)} for agreement ${p.agreement} on ${p.date}. Receipt ${p.receipt}. Still to pay: ${rs(p.balance)}.`,
   page: (n, of) => `Page ${n} of ${of}`,
   reminderSms: (p) =>
-    `Volt Neo: Your instalment of ${rs(p.amount)} for agreement ${p.agreement} is due ${p.today ? `today (${p.dueDate})` : `on ${p.dueDate}`}. Pay by UPI or to a Volt Neo agent and keep the system receipt.`,
+    `Your instalment of ${rs(p.amount)} for agreement ${p.agreement} is due ${p.today ? `today (${p.dueDate})` : `on ${p.dueDate}`}. Pay by UPI or to our agent and keep the system receipt.`,
   finalNoticeSms: (p) =>
-    `Volt Neo: FINAL NOTICE. ${rs(p.amount)} is overdue on agreement ${p.agreement}. If it is not paid today, your battery may be disabled from ${p.disableFrom}, and a late fee of ${rs(p.fee)} a day applies from then. Pay now to avoid this.`,
+    `FINAL NOTICE. ${rs(p.amount)} is overdue on agreement ${p.agreement}. If it is not paid today, your battery may be disabled from ${p.disableFrom}, and a late fee of ${rs(p.fee)} a day applies from then. Pay now to avoid this.`,
   immobilisedSms: (p) =>
-    `Volt Neo: Your battery has been disabled because ${rs(p.amount)} is due on agreement ${p.agreement}. Pay ${rs(p.amount)} to have it switched back on. There is no reconnection fee.`,
+    `Your battery has been disabled because ${rs(p.amount)} is due on agreement ${p.agreement}. Pay ${rs(p.amount)} to have it switched back on. There is no reconnection fee.`,
   restoredSms: (p) =>
-    `Volt Neo: Thank you. Your battery on agreement ${p.agreement} has been switched back on.`,
+    `Thank you. Your battery on agreement ${p.agreement} has been switched back on.`,
   certificateTitle: 'Schedule 8: Ownership Transfer Certificate',
   certificateNo: 'Certificate number',
   agreementDate: 'Agreement date',
@@ -251,17 +251,17 @@ const EN: Texts = {
   certificateKeep: 'Keep this certificate as proof that the battery is yours.',
   authorisedSignatory: 'Authorised signatory, name and date',
   transferredSms: (p) =>
-    `Volt Neo: Congratulations! Agreement ${p.agreement} is fully paid and battery ${p.serial} is now yours. Certificate ${p.certificate}. The GPS module has been switched off and Volt Neo service has ended.`,
+    `Congratulations! Agreement ${p.agreement} is fully paid and battery ${p.serial} is now yours. Certificate ${p.certificate}. The GPS module has been switched off and our service has ended.`,
   ticketReceivedSms: (p) =>
-    `Volt Neo: We have your battery problem report, number ${p.ticket}. A technician will contact you within ${p.hours} hours.`,
+    `We have your battery problem report, number ${p.ticket}. A technician will contact you within ${p.hours} hours.`,
   ticketResolvedSms: (p) =>
-    `Volt Neo: Your service request ${p.ticket} is closed. If the problem comes back, call Volt Neo.`,
+    `Your service request ${p.ticket} is closed. If the problem comes back, call us.`,
   paymentLinkSms: (p) =>
-    `Volt Neo: Pay ${rs(p.amount)} for agreement ${p.agreement} by UPI: ${p.url} (open until ${p.until}). You get a receipt SMS once it is paid.`,
+    `Pay ${rs(p.amount)} for agreement ${p.agreement} by UPI: ${p.url} (open until ${p.until}). You get a receipt SMS once it is paid.`,
   signInCodeSms: (p) =>
-    `Volt Neo: Your sign-in code is ${p.code}. It expires in ${p.minutes} minutes. Do not share it with anyone.`,
+    `Your sign-in code is ${p.code}. It expires in ${p.minutes} minutes. Do not share it with anyone.`,
   registrationCodeSms: (p) =>
-    `Volt Neo: Your registration code is ${p.code}. Give it only to the Volt Neo agent registering you, to agree to us checking your documents. Valid ${p.minutes} minutes.`,
+    `Your registration code is ${p.code}. Give it only to the agent registering you, to agree to us checking your documents. Valid ${p.minutes} minutes.`,
 };
 
 const BN: Texts = {
@@ -342,15 +342,15 @@ const BN: Texts = {
   receiptEmailNote:
     'আপনার রসিদ PDF হিসেবে সংযুক্ত। Volt Neo কখনও ইমেলে কোড বা পাসওয়ার্ড চাইবে না।',
   receiptSms: (p) =>
-    `Volt Neo: চুক্তি ${p.agreement}-এর জন্য ${p.date} তারিখে ${p.amount} পাওয়া গেছে। রসিদ ${p.receipt}। বাকি: ${p.balance}।`,
+    `চুক্তি ${p.agreement}-এর জন্য ${p.date} তারিখে ${p.amount} পাওয়া গেছে। রসিদ ${p.receipt}। বাকি: ${p.balance}।`,
   page: (n, of) => `পৃষ্ঠা ${n} / ${of}`,
   reminderSms: (p) =>
-    `Volt Neo: চুক্তি ${p.agreement}-এর ${p.amount} কিস্তি ${p.today ? `আজ (${p.dueDate})` : `${p.dueDate} তারিখে`} দেয়। UPI-তে বা Volt Neo এজেন্টকে দিন এবং সিস্টেমের রসিদ রাখুন।`,
+    `চুক্তি ${p.agreement}-এর ${p.amount} কিস্তি ${p.today ? `আজ (${p.dueDate})` : `${p.dueDate} তারিখে`} দেয়। UPI-তে বা আমাদের এজেন্টকে দিন এবং সিস্টেমের রসিদ রাখুন।`,
   finalNoticeSms: (p) =>
-    `Volt Neo: শেষ নোটিস। চুক্তি ${p.agreement}-এ ${p.amount} বাকি। আজ না দিলে ${p.disableFrom} থেকে আপনার ব্যাটারি বন্ধ করা হতে পারে, এবং সেদিন থেকে প্রতিদিন ${p.fee} বিলম্ব ফি লাগবে। এড়াতে এখনই দিন।`,
+    `শেষ নোটিস। চুক্তি ${p.agreement}-এ ${p.amount} বাকি। আজ না দিলে ${p.disableFrom} থেকে আপনার ব্যাটারি বন্ধ করা হতে পারে, এবং সেদিন থেকে প্রতিদিন ${p.fee} বিলম্ব ফি লাগবে। এড়াতে এখনই দিন।`,
   immobilisedSms: (p) =>
-    `Volt Neo: চুক্তি ${p.agreement}-এ ${p.amount} বাকি থাকায় আপনার ব্যাটারি বন্ধ করা হয়েছে। ${p.amount} দিলে আবার চালু করা হবে। আবার চালু করার জন্য কোনো ফি নেই।`,
-  restoredSms: (p) => `Volt Neo: ধন্যবাদ। চুক্তি ${p.agreement}-এর ব্যাটারি আবার চালু করা হয়েছে।`,
+    `চুক্তি ${p.agreement}-এ ${p.amount} বাকি থাকায় আপনার ব্যাটারি বন্ধ করা হয়েছে। ${p.amount} দিলে আবার চালু করা হবে। আবার চালু করার জন্য কোনো ফি নেই।`,
+  restoredSms: (p) => `ধন্যবাদ। চুক্তি ${p.agreement}-এর ব্যাটারি আবার চালু করা হয়েছে।`,
   certificateTitle: 'তফসিল ৮: মালিকানা হস্তান্তরের শংসাপত্র',
   certificateNo: 'শংসাপত্র নম্বর',
   agreementDate: 'চুক্তির তারিখ',
@@ -364,17 +364,17 @@ const BN: Texts = {
   certificateKeep: 'ব্যাটারি যে আপনার, তার প্রমাণ হিসেবে এই শংসাপত্রটি রেখে দিন।',
   authorisedSignatory: 'অনুমোদিত স্বাক্ষরকারী, নাম ও তারিখ',
   transferredSms: (p) =>
-    `Volt Neo: অভিনন্দন! চুক্তি ${p.agreement}-এর সম্পূর্ণ অর্থ পরিশোধ হয়েছে এবং ব্যাটারি ${p.serial} এখন আপনার। শংসাপত্র ${p.certificate}। জিপিএস মডিউল বন্ধ করা হয়েছে এবং Volt Neo-র পরিষেবা শেষ হয়েছে।`,
+    `অভিনন্দন! চুক্তি ${p.agreement}-এর সম্পূর্ণ অর্থ পরিশোধ হয়েছে এবং ব্যাটারি ${p.serial} এখন আপনার। শংসাপত্র ${p.certificate}। জিপিএস মডিউল বন্ধ করা হয়েছে এবং আমাদের পরিষেবা শেষ হয়েছে।`,
   ticketReceivedSms: (p) =>
-    `Volt Neo: আপনার ব্যাটারির সমস্যার অভিযোগ পেয়েছি, নম্বর ${p.ticket}। ${p.hours} ঘণ্টার মধ্যে একজন টেকনিশিয়ান আপনার সঙ্গে যোগাযোগ করবেন।`,
+    `আপনার ব্যাটারির সমস্যার অভিযোগ পেয়েছি, নম্বর ${p.ticket}। ${p.hours} ঘণ্টার মধ্যে একজন টেকনিশিয়ান আপনার সঙ্গে যোগাযোগ করবেন।`,
   ticketResolvedSms: (p) =>
-    `Volt Neo: আপনার পরিষেবা অনুরোধ ${p.ticket} বন্ধ করা হয়েছে। সমস্যা আবার হলে Volt Neo-কে ফোন করুন।`,
+    `আপনার পরিষেবা অনুরোধ ${p.ticket} বন্ধ করা হয়েছে। সমস্যা আবার হলে আমাদের ফোন করুন।`,
   paymentLinkSms: (p) =>
-    `Volt Neo: চুক্তি ${p.agreement}-এর ${p.amount} UPI-তে দিন: ${p.url} (${p.until} পর্যন্ত খোলা)। পেমেন্ট হলে রসিদের SMS পাবেন।`,
+    `চুক্তি ${p.agreement}-এর ${p.amount} UPI-তে দিন: ${p.url} (${p.until} পর্যন্ত খোলা)। পেমেন্ট হলে রসিদের SMS পাবেন।`,
   signInCodeSms: (p) =>
-    `Volt Neo: আপনার সাইন-ইন কোড ${p.code}। ${p.minutes} মিনিটে এর মেয়াদ শেষ হবে। কাউকে এই কোড জানাবেন না।`,
+    `আপনার সাইন-ইন কোড ${p.code}। ${p.minutes} মিনিটে এর মেয়াদ শেষ হবে। কাউকে এই কোড জানাবেন না।`,
   registrationCodeSms: (p) =>
-    `Volt Neo: আপনার নথিভুক্তির কোড ${p.code}। Volt Neo-র নথি যাচাইয়ে সম্মতি দিতে শুধু আপনাকে নথিভুক্ত করা Volt Neo এজেন্টকে এটি দিন। ${p.minutes} মিনিটে মেয়াদ শেষ হবে।`,
+    `আপনার নথিভুক্তির কোড ${p.code}। নথি যাচাইয়ে সম্মতি দিতে শুধু আপনাকে নথিভুক্ত করা এজেন্টকে এটি দিন। ${p.minutes} মিনিটে মেয়াদ শেষ হবে।`,
 };
 
 const HI: Texts = {
@@ -455,15 +455,15 @@ const HI: Texts = {
   receiptEmailNote:
     'आपकी रसीद PDF के रूप में संलग्न है। Volt Neo कभी ईमेल पर कोड या पासवर्ड नहीं मांगेगा।',
   receiptSms: (p) =>
-    `Volt Neo: अनुबंध ${p.agreement} के लिए ${p.date} को ${p.amount} प्राप्त हुए। रसीद ${p.receipt}। बाकी: ${p.balance}।`,
+    `अनुबंध ${p.agreement} के लिए ${p.date} को ${p.amount} प्राप्त हुए। रसीद ${p.receipt}। बाकी: ${p.balance}।`,
   page: (n, of) => `पृष्ठ ${n} / ${of}`,
   reminderSms: (p) =>
-    `Volt Neo: अनुबंध ${p.agreement} की ${p.amount} की किस्त ${p.today ? `आज (${p.dueDate})` : `${p.dueDate} को`} देय है। UPI से या Volt Neo एजेंट को भुगतान करें और सिस्टम की रसीद रखें।`,
+    `अनुबंध ${p.agreement} की ${p.amount} की किस्त ${p.today ? `आज (${p.dueDate})` : `${p.dueDate} को`} देय है। UPI से या हमारे एजेंट को भुगतान करें और सिस्टम की रसीद रखें।`,
   finalNoticeSms: (p) =>
-    `Volt Neo: अंतिम नोटिस। अनुबंध ${p.agreement} पर ${p.amount} बाकी है। आज भुगतान न होने पर ${p.disableFrom} से आपकी बैटरी बंद की जा सकती है, और उस दिन से ${p.fee} प्रति दिन विलंब शुल्क लगेगा। इससे बचने के लिए अभी भुगतान करें।`,
+    `अंतिम नोटिस। अनुबंध ${p.agreement} पर ${p.amount} बाकी है। आज भुगतान न होने पर ${p.disableFrom} से आपकी बैटरी बंद की जा सकती है, और उस दिन से ${p.fee} प्रति दिन विलंब शुल्क लगेगा। इससे बचने के लिए अभी भुगतान करें।`,
   immobilisedSms: (p) =>
-    `Volt Neo: अनुबंध ${p.agreement} पर ${p.amount} बाकी होने के कारण आपकी बैटरी बंद कर दी गई है। ${p.amount} का भुगतान करने पर इसे फिर से चालू किया जाएगा। दोबारा चालू करने का कोई शुल्क नहीं है।`,
-  restoredSms: (p) => `Volt Neo: धन्यवाद। अनुबंध ${p.agreement} की बैटरी फिर से चालू कर दी गई है।`,
+    `अनुबंध ${p.agreement} पर ${p.amount} बाकी होने के कारण आपकी बैटरी बंद कर दी गई है। ${p.amount} का भुगतान करने पर इसे फिर से चालू किया जाएगा। दोबारा चालू करने का कोई शुल्क नहीं है।`,
+  restoredSms: (p) => `धन्यवाद। अनुबंध ${p.agreement} की बैटरी फिर से चालू कर दी गई है।`,
   certificateTitle: 'अनुसूची 8: स्वामित्व हस्तांतरण प्रमाणपत्र',
   certificateNo: 'प्रमाणपत्र संख्या',
   agreementDate: 'अनुबंध की तारीख',
@@ -477,17 +477,17 @@ const HI: Texts = {
   certificateKeep: 'बैटरी आपकी है, इसके प्रमाण के रूप में यह प्रमाणपत्र संभालकर रखें।',
   authorisedSignatory: 'अधिकृत हस्ताक्षरकर्ता, नाम और तारीख',
   transferredSms: (p) =>
-    `Volt Neo: बधाई! अनुबंध ${p.agreement} का पूरा भुगतान हो गया है और बैटरी ${p.serial} अब आपकी है। प्रमाणपत्र ${p.certificate}। जीपीएस मॉड्यूल बंद कर दिया गया है और Volt Neo की सेवा समाप्त हो गई है।`,
+    `बधाई! अनुबंध ${p.agreement} का पूरा भुगतान हो गया है और बैटरी ${p.serial} अब आपकी है। प्रमाणपत्र ${p.certificate}। जीपीएस मॉड्यूल बंद कर दिया गया है और हमारी सेवा समाप्त हो गई है।`,
   ticketReceivedSms: (p) =>
-    `Volt Neo: आपकी बैटरी की समस्या की शिकायत मिल गई है, नंबर ${p.ticket}। ${p.hours} घंटे के अंदर तकनीशियन आपसे संपर्क करेगा।`,
+    `आपकी बैटरी की समस्या की शिकायत मिल गई है, नंबर ${p.ticket}। ${p.hours} घंटे के अंदर तकनीशियन आपसे संपर्क करेगा।`,
   ticketResolvedSms: (p) =>
-    `Volt Neo: आपका सेवा अनुरोध ${p.ticket} बंद कर दिया गया है। समस्या फिर से हो तो Volt Neo को फ़ोन करें।`,
+    `आपका सेवा अनुरोध ${p.ticket} बंद कर दिया गया है। समस्या फिर से हो तो हमें फ़ोन करें।`,
   paymentLinkSms: (p) =>
-    `Volt Neo: अनुबंध ${p.agreement} के ${p.amount} UPI से चुकाएँ: ${p.url} (${p.until} तक खुला)। भुगतान होने पर रसीद का SMS मिलेगा।`,
+    `अनुबंध ${p.agreement} के ${p.amount} UPI से चुकाएँ: ${p.url} (${p.until} तक खुला)। भुगतान होने पर रसीद का SMS मिलेगा।`,
   signInCodeSms: (p) =>
-    `Volt Neo: आपका साइन-इन कोड ${p.code} है। यह ${p.minutes} मिनट में समाप्त हो जाएगा। यह कोड किसी को न बताएँ।`,
+    `आपका साइन-इन कोड ${p.code} है। यह ${p.minutes} मिनट में समाप्त हो जाएगा। यह कोड किसी को न बताएँ।`,
   registrationCodeSms: (p) =>
-    `Volt Neo: आपका पंजीकरण कोड ${p.code} है। Volt Neo को दस्तावेज़ जाँचने की सहमति देने के लिए इसे केवल आपको पंजीकृत कर रहे Volt Neo एजेंट को दें। ${p.minutes} मिनट में समाप्त।`,
+    `आपका पंजीकरण कोड ${p.code} है। दस्तावेज़ जाँचने की सहमति देने के लिए इसे केवल आपको पंजीकृत कर रहे एजेंट को दें। ${p.minutes} मिनट में समाप्त।`,
 };
 
 export const TEXTS: Record<Lang, Texts> = { BN, HI, EN };

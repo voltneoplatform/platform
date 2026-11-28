@@ -20,6 +20,7 @@ import {
   type DueItem,
   type PaymentMethod,
   type PaymentSource,
+  smsLanguage,
 } from '@voltneo/shared';
 import { allocatePayment } from '@voltneo/shared';
 import type { Prisma } from '../generated/prisma/client';
@@ -275,13 +276,14 @@ export class PaymentsService implements OnModuleInit {
     await this.collections.afterPayment(tx, a.id, input.actor);
 
     const lang = a.driver.language as DriverLanguage;
+    const smsLang = smsLanguage(lang);
     const messageId = await this.messaging.queue(tx, {
       driverId: a.driverId,
       toPhone: a.driver.phone,
       channel: 'SMS',
       template: 'payment_receipt',
-      language: lang,
-      body: TEXTS[lang].receiptSms({
+      language: smsLang,
+      body: TEXTS[smsLang].receiptSms({
         amount: formatRupees(input.amount),
         agreement: a.number,
         date: istDay(input.receivedAt),

@@ -91,9 +91,10 @@ describe('Collections: reminders, grace, late fee, immobilisation, restore, reco
       'reminder_1',
       'reminder_0',
     ]);
-    expect(reminders[0]!.body).toContain('₹3,000');
+    // Founder, 29 Nov 2026: SMS in English only for now, even for a Bengali-reading driver.
+    expect(reminders[0]!.body).toContain('Rs 3,000');
     expect(reminders[0]!.body).toContain(a.number);
-    expect(reminders[3]!.body).toContain('আজ'); // "today", in the driver's language (Bengali)
+    expect(reminders[3]!.body).toContain('due today');
   });
 
   it('skips reminders for an instalment already paid ahead', async () => {
@@ -127,7 +128,7 @@ describe('Collections: reminders, grace, late fee, immobilisation, restore, reco
     expect(v.stage).toBe('FINAL_NOTICE');
     const finalNotices = ctx.messages.sent.filter((m) => m.template === 'final_notice');
     expect(finalNotices).toHaveLength(1);
-    expect(finalNotices[0]!.body).toContain('₹3,000');
+    expect(finalNotices[0]!.body).toContain('Rs 3,000');
     const req = await ctx.http
       .post(`/v1/agreements/${a.id}/immobilisation-request`)
       .set(bearer(ops.token))
@@ -183,7 +184,7 @@ describe('Collections: reminders, grace, late fee, immobilisation, restore, reco
       log: [{ action: 'DISABLE', portalReference: 'GPSPORTAL-7781' }],
     });
     expect((await agreement()).state).toBe('IMMOBILISED');
-    expect(smsBodies().some((b) => b.includes('₹3,100'))).toBe(true); // instalment + day-6 fee
+    expect(smsBodies().some((b) => b.includes('Rs 3,100'))).toBe(true); // instalment + day-6 fee
 
     // Day 7: one more fee, never twice for a day.
     await day(7);
