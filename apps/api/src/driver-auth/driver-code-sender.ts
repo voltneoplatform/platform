@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import type { SesConfig } from '../config/app-config';
+import { SMS_LANGUAGES } from '@voltneo/shared';
 import { TEXTS, type Lang } from '../documents/texts';
 import type { SmsGatewayHubClient } from '../messaging/smsgatewayhub';
 import type { SesLike } from '../auth/otp-sender';
@@ -69,9 +70,10 @@ export class SmsDriverCodeSender implements DriverCodeSender {
     private readonly ttlMinutes: number,
   ) {}
   canSend(language: Lang, purpose: CodePurpose = 'sign_in'): boolean {
-    return this.client.ready(
-      purpose === 'registration' ? 'registration_code' : 'sign_in_code',
-      language,
+    // Founder, 29 Nov 2026: English SMS only for now; callers fall back to English.
+    return (
+      SMS_LANGUAGES.includes(language) &&
+      this.client.ready(purpose === 'registration' ? 'registration_code' : 'sign_in_code', language)
     );
   }
   async send(m: DriverCodeMessage): Promise<void> {

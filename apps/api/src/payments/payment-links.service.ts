@@ -8,7 +8,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { PAYABLE_STATES, formatRupees } from '@voltneo/shared';
+import { PAYABLE_STATES, formatRupees, smsLanguage } from '@voltneo/shared';
 import type { PaymentLink, Prisma } from '../generated/prisma/client';
 import type { DriverLanguage } from '../generated/prisma/enums';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
@@ -343,8 +343,8 @@ export class PaymentLinksService {
       toPhone: to.phone,
       channel: 'SMS',
       template: 'payment_link',
-      language: to.language,
-      body: TEXTS[to.language].paymentLinkSms({
+      language: smsLanguage(to.language),
+      body: TEXTS[smsLanguage(to.language)].paymentLinkSms({
         amount: formatRupees(link.amount),
         agreement: agreementNumber,
         url: smsLinkUrl(link),

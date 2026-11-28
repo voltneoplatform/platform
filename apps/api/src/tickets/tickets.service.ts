@@ -17,6 +17,7 @@ import {
   type AgreementState,
   type TicketOutcome,
   type TicketTiming,
+  smsLanguage,
 } from '@voltneo/shared';
 import type { Prisma, ServiceTicket } from '../generated/prisma/client';
 import type { DriverLanguage } from '../generated/prisma/enums';
@@ -471,7 +472,7 @@ export class TicketsService {
         null,
         ticket,
       );
-      const lang = a.driver.language as DriverLanguage;
+      const lang = smsLanguage(a.driver.language as DriverLanguage);
       const messageId = await this.messaging.queue(tx, {
         driverId: a.driverId,
         toPhone: a.driver.phone,
@@ -886,7 +887,7 @@ export class TicketsService {
       },
     );
     const d = t.agreement.driver;
-    const lang = d.language as DriverLanguage;
+    const lang = smsLanguage(d.language as DriverLanguage);
     return this.messaging.queue(tx, {
       driverId: d.id,
       toPhone: d.phone,

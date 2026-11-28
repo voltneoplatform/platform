@@ -121,4 +121,12 @@ describe('DLT templates', () => {
     expect(smsParts('অ'.repeat(70))).toBe(1);
     expect(smsParts('অ'.repeat(71))).toBe(2);
   });
+
+  it('never names Volt Neo in an SMS (founder, 29 Nov 2026)', () => {
+    for (const key of Object.keys(DLT_TEMPLATES) as DltKey[]) {
+      for (const lang of LANGS) {
+        expect(DLT_TEMPLATES[key].render(lang)).not.toMatch(/volt\s*neo/i);
+      }
+    }
+  });
 });

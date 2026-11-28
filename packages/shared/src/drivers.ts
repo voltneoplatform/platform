@@ -6,6 +6,16 @@ import { normaliseSerial } from './batteries';
 
 export const DRIVER_LANGUAGES = ['BN', 'HI', 'EN'] as const;
 export type DriverLanguage = (typeof DRIVER_LANGUAGES)[number];
+
+/**
+ * Languages SMS go out in (founder, 29 Nov 2026: English only for now, one DLT
+ * template per message). A driver who reads another language gets the English SMS;
+ * screens, PDFs and emails keep the driver's own language.
+ */
+export const SMS_LANGUAGES: readonly DriverLanguage[] = ['EN'];
+export function smsLanguage(language: DriverLanguage): DriverLanguage {
+  return SMS_LANGUAGES.includes(language) ? language : 'EN';
+}
 export const DRIVER_LANGUAGE_LABELS: Record<DriverLanguage, string> = {
   BN: 'Bengali',
   HI: 'Hindi',

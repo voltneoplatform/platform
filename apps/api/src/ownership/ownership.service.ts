@@ -14,6 +14,7 @@ import {
   formatRupees,
   hasPermission,
   type AgreementState,
+  smsLanguage,
 } from '@voltneo/shared';
 import type { DriverLanguage } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
@@ -282,7 +283,7 @@ export class OwnershipService {
         },
         tx,
       );
-      const lang = a.driver.language as DriverLanguage;
+      const lang = smsLanguage(a.driver.language as DriverLanguage);
       return this.messaging.queue(tx, {
         driverId: a.driverId,
         toPhone: a.driver.phone,

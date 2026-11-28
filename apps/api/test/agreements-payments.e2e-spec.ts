@@ -641,10 +641,12 @@ describe('Agreements, installation and payments (modules 6-8)', () => {
         agreement: { state: 'AWAITING_INSTALLATION' },
       });
 
-      // The driver gets an SMS receipt in their language (test mode: kept in memory).
+      // The driver gets an SMS receipt (test mode: kept in memory). Founder, 29 Nov 2026:
+      // English only for now, even for a Bengali-reading driver, and no brand name.
       expect(ctx.messages.sent).toHaveLength(2);
       expect(ctx.messages.sent[1]!.body).toContain(`VNR/${fy()}/000002`);
-      expect(ctx.messages.sent[1]!.body).toContain('চুক্তি');
+      expect(ctx.messages.sent[1]!.body).toMatch(/^Received Rs /);
+      expect(ctx.messages.sent[1]!.body).not.toMatch(/Volt Neo/);
       expect(second.body.messages[0]).toMatchObject({ channel: 'SMS', status: 'SENT' });
 
       // No instalments before installation.
