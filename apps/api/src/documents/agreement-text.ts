@@ -1,9 +1,8 @@
 /**
  * Neo Own agreement wording (English), from "Neo Own Agreement: Plain-Language
- * Draft V1" (22 Oct 2026). The LAWYER notes are left out. Blanks the founder or
- * lawyer has not filled yet print as "[to be confirmed: …]" so they cannot be
- * missed. REQUIRES VALIDATION: none of this has been reviewed by a lawyer (L1–L17);
- * every page carries the draft banner until it has.
+ * Draft V1" (22 Oct 2026). The LAWYER notes are left out. Approved by the
+ * lawyer (founder, 28 Nov 2026); the last blanks (E10, Schedule 6) were filled
+ * the same day. Any new blank must use tbc() so it cannot be missed.
  *
  * Changes from Draft V1: A1 becomes the formal parties block; "Late Spell" is
  * added to the definitions; F8 says the signed text is English and F11 describes
@@ -36,6 +35,15 @@ export interface AgreementTextValues {
 
 /** A blank that still needs a decision; printed so it cannot be overlooked. */
 export const tbc = (what: string) => `[to be confirmed: ${what}]`;
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st (the plan's grace days). */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen
+    ? 'th'
+    : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th');
+  return `${n}${suffix}`;
+}
 
 export function agreementParts(v: AgreementTextValues): Part[] {
   return [
@@ -402,7 +410,7 @@ export function agreementParts(v: AgreementTextValues): Part[] {
           no: 'E2',
           title: 'Final notice',
           blocks: [
-            `If the Instalment is still unpaid on the ${v.graceDays === 5 ? '5th' : `${v.graceDays}th`} day of the Grace Period, Volt Neo will send you a final notice in writing and by voice call, in your language. It will tell you the amount you owe and when the Battery will be disabled if it is not paid.`,
+            `If the Instalment is still unpaid on the ${ordinal(v.graceDays)} day of the Grace Period, Volt Neo will send you a final notice in writing and by voice call, in your language. It will tell you the amount you owe and when the Battery will be disabled if it is not paid.`,
           ],
         },
         {
@@ -482,7 +490,8 @@ export function agreementParts(v: AgreementTextValues): Part[] {
           no: 'E10',
           title: 'After the Battery is yours',
           blocks: [
-            `You are responsible for the Battery after Ownership Transfer, including its safe disposal at the end of its life. ${tbc('any remaining manufacturer warranty')}`,
+            // Founder, 28 Nov 2026: the warranty stays with the company.
+            'You are responsible for the Battery after Ownership Transfer, including its safe disposal at the end of its life. Any remaining manufacturer warranty on the Battery stays with Volt Neo; it does not pass to you.',
           ],
         },
         {
@@ -603,12 +612,18 @@ export function schedule6(providers: string): Block[] {
     "What we collect: the Battery's location from the GPS Module; your name, address, ID and vehicle documents; your payment history.",
     "Why: to protect Volt Neo's Battery, collect payments, provide service, and prevent fraud.",
     `Who can see it: authorised Volt Neo staff and named service providers working for Volt Neo: ${providers}.`,
-    `How long we keep it: ${tbc('retention period for each type of information')}.`,
+    // Founder, 28 Nov 2026: 8 years for all information.
+    'How long we keep it: 8 years after this Agreement ends, for all the information above.',
     'When tracking stops: the GPS Module is switched off when the Battery becomes yours.',
-    `Your rights: ${tbc('rights to access, correct and ask for deletion, and how to contact Volt Neo')}.`,
+    // Founder, 28 Nov 2026: the driver cannot have their information deleted.
+    'Your rights: you can ask Volt Neo to show you or correct your information. You cannot ask for it to be deleted.',
     'I consent to the collection and use of my information as described above.',
   ];
 }
 
-/** Service providers named in Schedule 6, as chosen so far (T72, T82, T93). */
-export const SCHEDULE6_PROVIDERS = `Cashfree Payments (payments), SMSGatewayHub (SMS), Amazon Web Services (hosting, storage and email), and ${tbc('GPS provider')}`;
+/**
+ * Service providers named in Schedule 6 (T72, T82, T93). Founder, 28 Nov 2026:
+ * the GPS provider is not named.
+ */
+export const SCHEDULE6_PROVIDERS =
+  'Cashfree Payments (payments), SMSGatewayHub (SMS), Amazon Web Services (hosting, storage and email), and our GPS device provider';

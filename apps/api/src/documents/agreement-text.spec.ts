@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agreementParts, type Block } from './agreement-text';
+import {
+  SCHEDULE6_PROVIDERS,
+  agreementParts,
+  ordinal,
+  schedule6,
+  type Block,
+} from './agreement-text';
 
 const parts = agreementParts({
   graceDays: 3,
@@ -46,9 +52,32 @@ describe('agreement text (founder decisions T106)', () => {
     expect(clause('F11')).toContain('Volt Neo pays the stamp duty');
   });
 
-  it('prints no support numbers or response times, and no open blanks for decided items', () => {
-    expect(all).not.toMatch(
-      /to be confirmed: (support|WhatsApp|response|stamp|capacity|notice|stolen|arbitration)/i,
-    );
+  it('prints no support numbers or response times, and no open blanks (lawyer approved, 28 Nov 2026)', () => {
+    expect(all).not.toMatch(/to be confirmed/i);
+  });
+
+  it('keeps the warranty with Volt Neo after transfer, and data for 8 years with no deletion', () => {
+    expect(clause('E10')).toContain('warranty on the Battery stays with Volt Neo');
+    const s6 = schedule6(SCHEDULE6_PROVIDERS).join(' ');
+    expect(s6).toContain('8 years after this Agreement ends');
+    expect(s6).toContain('You cannot ask for it to be deleted');
+    expect(s6).toContain('our GPS device provider');
+  });
+
+  it('writes the final-notice day as an English ordinal', () => {
+    expect([1, 2, 3, 4, 5, 11, 12, 13, 21, 22, 23].map(ordinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '5th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '23rd',
+    ]);
+    expect(all).not.toMatch(/\b3th\b/);
   });
 });
