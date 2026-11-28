@@ -360,8 +360,10 @@ export default function AgreementPage() {
         <div className="card">
           <h2>Documents</h2>
           <p className="muted" style={{ fontSize: 13 }}>
-            Wording {a.documentVersion}, schedule revision {a.scheduleRevision}. Draft wording: not
-            yet reviewed by a lawyer or native-speaker translators.
+            Wording {a.documentVersion}, schedule revision {a.scheduleRevision}.{' '}
+            {a.documentVersion.includes('DRAFT')
+              ? 'Made with the draft wording, before the lawyer approved it.'
+              : 'Approved by the lawyer (28 Nov 2026). Bengali and Hindi still to be checked by a native speaker.'}
           </p>
           <div className="stamp-print">
             <div>

@@ -174,7 +174,7 @@ describe('Agreements, installation and payments (modules 6-8)', () => {
         number: 'NOA-000001',
         state: 'DRAFT',
         language: 'BN',
-        documentVersion: 'NO-AGR-DRAFT-1',
+        documentVersion: 'NO-AGR-1',
         terms: {
           downPayment: r(20000),
           instalment: r(3000),

@@ -235,8 +235,10 @@ export function agreementNumber(seq: number): string {
 }
 
 /**
- * Version of the agreement wording printed on every document. Still a draft:
- * the lawyer has not reviewed it (Agreement Structure Draft V1, section 1).
+ * Version of the agreement wording printed on every document and stored on each
+ * agreement. Founder, 28 Nov 2026: the lawyer approved the wording, so new
+ * agreements use version 1 and no document carries the draft banner. Agreements
+ * created earlier keep NO-AGR-DRAFT-1.
  */
-export const AGREEMENT_DOCUMENT_VERSION = 'NO-AGR-DRAFT-1';
-export const AGREEMENT_DOCUMENT_IS_DRAFT = true;
+export const AGREEMENT_DOCUMENT_VERSION = 'NO-AGR-1';
+export const AGREEMENT_DOCUMENT_IS_DRAFT = false;
