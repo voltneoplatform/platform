@@ -207,6 +207,9 @@ export const hi: Messages = {
   phoneConfirmed: 'चालक के कोड से मोबाइल नंबर पक्का हो गया।',
   phoneNotConfirmed: 'मोबाइल नंबर पक्का नहीं हुआ',
   confirmPhoneNow: 'कोड से मोबाइल नंबर पक्का करें',
+  codeEmailedNote:
+    'चालक के ईमेल {email} पर कोड भेजा गया है। चालक से ईमेल खोलकर कोड बताने को कहें। फ़ॉर्म में यही ईमेल रखें।',
+  codeByEmailHint: 'SMS शुरू होने तक कोड चालक के ईमेल पर जाएगा: पहले फ़ॉर्म में ईमेल लिखें।',
   codeSentNote: '{phone} पर कोड भेजा गया। यह 10 मिनट तक चलेगा।',
   onboarding: 'पंजीकरण',
   stagePaperwork: 'कागज़ात: {total} में से {done}',

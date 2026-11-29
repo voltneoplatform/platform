@@ -221,6 +221,7 @@ export default function NewDriver() {
           phone={f.phone}
           language={language}
           name={f.name}
+          email={f.email}
           checkId={phoneConfirmed ? check!.id : null}
           onConfirmed={(id) => setCheck(id ? { id, phone: f.phone } : null)}
         />

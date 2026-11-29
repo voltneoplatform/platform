@@ -220,6 +220,10 @@ export const en = {
   phoneConfirmed: "Mobile number confirmed by the driver's code.",
   phoneNotConfirmed: 'Mobile number not confirmed',
   confirmPhoneNow: 'Confirm mobile number by code',
+  codeEmailedNote:
+    "Code sent to the driver's email {email}. Ask the driver to open it and read the code out. Keep this email on the form.",
+  codeByEmailHint:
+    "Until SMS is switched on, the code goes to the driver's email: enter it in the form first.",
   codeSentNote: 'Code sent to {phone}. It works for 10 minutes.',
   onboarding: 'Onboarding',
   stagePaperwork: 'Paperwork: {done} of {total}',

@@ -232,6 +232,7 @@ export default function DriversPage() {
             phone={draft.phone}
             language={draft.language}
             name={draft.name}
+            email={draft.email}
             checkId={phoneConfirmed ? phoneCheckId : null}
             onChange={(c) => {
               setPhoneCheckId(c);

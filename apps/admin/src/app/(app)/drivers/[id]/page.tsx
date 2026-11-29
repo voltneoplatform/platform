@@ -534,6 +534,7 @@ export default function DriverPage() {
               phone={draft.phone}
               language={draft.language}
               name={draft.name}
+              email={draft.email}
               checkId={editCheck}
               onChange={setEditCheck}
             />

@@ -57,17 +57,25 @@ export function PhoneCheck({
   phone,
   language,
   name,
+  email,
   checkId,
   onConfirmed,
 }: {
   phone: string;
   language: DriverLanguage;
   name?: string;
+  /** Until SMS is switched on, the code goes to this email (founder, 29 Nov 2026). */
+  email?: string | null;
   checkId: string | null;
   onConfirmed: (checkId: string | null) => void;
 }) {
   const { t, api } = useSession();
-  const [sent, setSent] = useState<{ checkId: string; phone: string } | null>(null);
+  const [sent, setSent] = useState<{
+    checkId: string;
+    phone: string;
+    sentTo?: 'SMS' | 'EMAIL';
+    email?: string | null;
+  } | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -80,6 +88,7 @@ export function PhoneCheck({
     >
       <H2>{t('consentTitle')}</H2>
       <Muted>{t('consentRead')}</Muted>
+      <Muted>{t('codeByEmailHint')}</Muted>
       <Body style={{ fontStyle: 'italic' }}>{REGISTRATION_CONSENT[language]}</Body>
       <ErrorNotice error={error} />
       <Button
@@ -94,10 +103,16 @@ export function PhoneCheck({
             setError(null);
             try {
               setSent(
-                await api.post<{ checkId: string; phone: string }>('/v1/drivers/phone-codes', {
+                await api.post<{
+                  checkId: string;
+                  phone: string;
+                  sentTo?: 'SMS' | 'EMAIL';
+                  email?: string | null;
+                }>('/v1/drivers/phone-codes', {
                   phone,
                   language,
                   name,
+                  email: email?.trim() || undefined,
                 }),
               );
               setCode('');
@@ -111,7 +126,11 @@ export function PhoneCheck({
       />
       {sent && (
         <>
-          <Muted>{t('codeSentNote', { phone: sent.phone })}</Muted>
+          <Muted>
+            {sent.sentTo === 'EMAIL'
+              ? t('codeEmailedNote', { email: sent.email ?? '' })
+              : t('codeSentNote', { phone: sent.phone })}
+          </Muted>
           <Field
             testID="driver-code"
             label={t('driverCode')}

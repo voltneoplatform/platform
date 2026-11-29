@@ -528,7 +528,14 @@ export class DriversService {
       if (dto.planId) await this.checkPlan(tx, dto.planId);
       const newId = randomUUID();
       // The driver read out the code sent to this phone, after hearing the consent line.
-      const consentAt = await this.phoneChecks.use(tx, dto.phoneCheckId, main, newId, actor);
+      const consentAt = await this.phoneChecks.use(
+        tx,
+        dto.phoneCheckId,
+        main,
+        newId,
+        actor,
+        dto.email,
+      );
       const referral = await this.referrals.check(tx, dto, actor, true);
       const d = await tx.driver.create({
         data: {
@@ -613,7 +620,14 @@ export class DriversService {
       // A new mobile number is confirmed by the driver's code, like at registration.
       let verifiedAt: Date | undefined;
       if (main && main !== before.phone) {
-        verifiedAt = await this.phoneChecks.use(tx, dto.phoneCheckId, main, id, actor);
+        verifiedAt = await this.phoneChecks.use(
+          tx,
+          dto.phoneCheckId,
+          main,
+          id,
+          actor,
+          dto.email === undefined ? before.email : dto.email,
+        );
       }
       if (dto.planId !== undefined && dto.planId !== before.planId) {
         if (before.approval === 'APPROVED') {
@@ -711,7 +725,7 @@ export class DriversService {
     await serializable(this.prisma, async (tx) => {
       const before = await tx.driver.findUnique({ where: { id } });
       if (!before) throw new NotFoundException('Driver not found');
-      const at = await this.phoneChecks.use(tx, checkId, before.phone, id, actor);
+      const at = await this.phoneChecks.use(tx, checkId, before.phone, id, actor, before.email);
       const after = await tx.driver.update({
         where: { id },
         data: {

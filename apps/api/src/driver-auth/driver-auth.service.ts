@@ -98,7 +98,13 @@ export class DriverAuthService {
 
   async requestCode(rawPhone: string, meta: RequestMeta) {
     const phone = this.phoneOf(rawPhone);
-    const answer = { sent: true as const, expiresInSeconds: this.config.otpTtlSeconds };
+    // Founder, 29 Nov 2026: until SMS is switched on, the code goes to the email on the
+    // driver's record. Decided from the setup alone, so it says nothing about the number.
+    const answer = {
+      sent: true as const,
+      expiresInSeconds: this.config.otpTtlSeconds,
+      via: this.sender.viaEmail('EN') ? ('EMAIL' as const) : ('SMS' as const),
+    };
     // Decided before looking the number up, so the reply says nothing about the account.
     if (!DRIVER_LANGUAGES.some((l) => this.sender.canSend(l))) {
       throw new HttpException(
@@ -142,7 +148,13 @@ export class DriverAuthService {
       ? preferred
       : (DRIVER_LANGUAGES.find((l) => this.sender.canSend(l)) ?? 'EN');
     try {
-      await this.sender.send({ phone, code, language, names: drivers.map((d) => d.name) });
+      await this.sender.send({
+        phone,
+        code,
+        language,
+        names: drivers.map((d) => d.name),
+        email: drivers.find((d) => d.email)?.email ?? null,
+      });
     } catch (err) {
       this.logger.error(`Driver code delivery failed for ${phone}`, err as Error);
       throw new HttpException(

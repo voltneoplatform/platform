@@ -644,6 +644,8 @@ model DriverPhoneCheck {
   codeHash        String    @map("code_hash")
   attempts        Int       @default(0)
   staffId         String    @map("staff_id") @db.Uuid
+  /// Where the code went when SMS was not switched on yet (founder, 29 Nov 2026); null = SMS.
+  email           String?
   expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
   verifiedAt      DateTime? @map("verified_at") @db.Timestamptz(3)
   usedAt          DateTime? @map("used_at") @db.Timestamptz(3)

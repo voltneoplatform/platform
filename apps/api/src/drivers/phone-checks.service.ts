@@ -29,6 +29,8 @@ const BAD_CODE = 'The code is wrong or has expired. Send a new code.';
  * (REGISTRATION_CONSENT). A confirmed check is used once, by the same staff
  * member, to save that number on a driver.
  */
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
 @Injectable()
 export class PhoneChecksService {
   private readonly logger = new Logger(PhoneChecksService.name);
@@ -47,7 +49,7 @@ export class PhoneChecksService {
   }
 
   async send(
-    raw: { phone: string; language: DriverLanguage; name?: string },
+    raw: { phone: string; language: DriverLanguage; name?: string; email?: string },
     actor: AuthenticatedStaff,
   ) {
     const phone = this.phoneOf(raw.phone);
@@ -60,6 +62,18 @@ export class PhoneChecksService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
+    // Founder, 29 Nov 2026: until SMS is switched on, the code goes to the driver's
+    // own email; the driver reads it out from there.
+    const viaEmail = this.sender.viaEmail(language, 'registration');
+    const email = raw.email?.trim().toLowerCase() || null;
+    if (viaEmail && !email) {
+      throw new UnprocessableEntityException({
+        message:
+          "Enter the driver's email first: until SMS is switched on, the code goes to the driver's email",
+        code: 'EMAIL_NEEDED',
+      });
+    }
+    if (email && !EMAIL.test(email)) throw new BadRequestException('Enter a valid email address');
     const now = this.clock.now();
     const latest = await this.prisma.driverPhoneCheck.findFirst({
       where: { phone },
@@ -81,6 +95,7 @@ export class PhoneChecksService {
         phone,
         codeHash: hashOtp(this.config.otpHashSecret, id, code),
         staffId: actor.id,
+        email: viaEmail ? email : null,
         expiresAt: new Date(now.getTime() + REGISTRATION_CODE_TTL_SECONDS * 1000),
         createdAt: now,
       },
@@ -92,6 +107,7 @@ export class PhoneChecksService {
         language,
         names: [raw.name?.trim() || 'new driver'],
         purpose: 'registration',
+        email: viaEmail ? email : null,
       });
     } catch (err) {
       this.logger.error(`Registration code delivery failed for ${phone}`, err as Error);
@@ -100,7 +116,13 @@ export class PhoneChecksService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
-    return { checkId: id, phone, expiresInSeconds: REGISTRATION_CODE_TTL_SECONDS };
+    return {
+      checkId: id,
+      phone,
+      expiresInSeconds: REGISTRATION_CODE_TTL_SECONDS,
+      sentTo: viaEmail ? ('EMAIL' as const) : ('SMS' as const),
+      email: viaEmail ? email : null,
+    };
   }
 
   async confirm(checkId: string, code: string, actor: AuthenticatedStaff) {
@@ -132,6 +154,8 @@ export class PhoneChecksService {
     phone: string,
     driverId: string,
     actor: AuthenticatedStaff,
+    /** The email being saved on the driver (a code sent by email must match it). */
+    email?: string | null,
   ): Promise<Date> {
     const missing = () =>
       new UnprocessableEntityException({
@@ -150,6 +174,12 @@ export class PhoneChecksService {
       now.getTime() - c.verifiedAt.getTime() > PHONE_CHECK_VALID_SECONDS * 1000
     ) {
       throw missing();
+    }
+    if (c.email && c.email !== (email ?? '').trim().toLowerCase()) {
+      throw new UnprocessableEntityException({
+        message: `The code was sent to ${c.email}. Save that email on the driver, or send a new code.`,
+        code: 'EMAIL_MISMATCH',
+      });
     }
     const used = await tx.driverPhoneCheck.updateMany({
       where: { id: c.id, usedAt: null },

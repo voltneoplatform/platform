@@ -22,17 +22,25 @@ export function PhoneCheck({
   phone,
   language,
   name,
+  email,
   checkId,
   onChange,
 }: {
   phone: string;
   language: string;
   name?: string;
+  /** The driver's email: until SMS is switched on, the code goes there (founder, 29 Nov 2026). */
+  email?: string | null;
   checkId: string | null;
   onChange: (checkId: string | null) => void;
 }) {
   const { api } = useSession();
-  const [sent, setSent] = useState<{ checkId: string; phone: string } | null>(null);
+  const [sent, setSent] = useState<{
+    checkId: string;
+    phone: string;
+    sentTo?: 'SMS' | 'EMAIL';
+    email?: string | null;
+  } | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -60,7 +68,8 @@ export function PhoneCheck({
     <div className="card" style={{ background: 'var(--surface-2, transparent)' }}>
       <h3 style={{ marginTop: 0 }}>Confirm the mobile number</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        Read this to the driver, then send the code. The driver reads the code out to you.
+        Read this to the driver, then send the code. The driver reads the code out to you. Until SMS
+        is switched on, the code goes to the driver&apos;s email, so enter it on the form first.
       </p>
       <blockquote style={{ margin: '0 0 10px', paddingLeft: 10, borderLeft: '3px solid #ccc' }}>
         {REGISTRATION_CONSENT[lang]}
@@ -79,10 +88,17 @@ export function PhoneCheck({
             setBusy(true);
             setError(null);
             try {
-              const r = await api.post<{ checkId: string; phone: string }>(
-                '/v1/drivers/phone-codes',
-                { phone, language: lang, name },
-              );
+              const r = await api.post<{
+                checkId: string;
+                phone: string;
+                sentTo?: 'SMS' | 'EMAIL';
+                email?: string | null;
+              }>('/v1/drivers/phone-codes', {
+                phone,
+                language: lang,
+                name,
+                email: email?.trim() || undefined,
+              });
               setSent(r);
               setCode('');
             } catch (err) {
@@ -134,8 +150,17 @@ export function PhoneCheck({
       </div>
       {sent && (
         <p className="hint">
-          Sent to <span className="mono">{sent.phone}</span>. It works for 10 minutes. On the test
-          site the code comes to the head-office email instead of SMS.
+          {sent.sentTo === 'EMAIL' ? (
+            <>
+              Sent to the driver&apos;s email <span className="mono">{sent.email}</span> (SMS is not
+              switched on yet). The driver opens the email and reads the code out. Keep this email
+              on the driver when you save. It works for 10 minutes.
+            </>
+          ) : (
+            <>
+              Sent to <span className="mono">{sent.phone}</span>. It works for 10 minutes.
+            </>
+          )}
         </p>
       )}
     </div>
@@ -336,6 +361,7 @@ export function OnboardingCard({
                 phone={d.phone}
                 language={d.language}
                 name={d.name}
+                email={d.email}
                 checkId={checkId}
                 onChange={setCheckId}
               />

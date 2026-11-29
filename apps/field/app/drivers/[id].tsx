@@ -38,6 +38,7 @@ interface DriverDetail {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
   addressLine: string;
   area: string | null;
   district: string;
@@ -338,6 +339,7 @@ function OnboardingCard({ d, onSaved }: { d: DriverDetail; onSaved: (text: strin
             phone={d.phone}
             language={d.language}
             name={d.name}
+            email={d.email}
             checkId={null}
             onConfirmed={(id) => setCheck(id)}
           />
