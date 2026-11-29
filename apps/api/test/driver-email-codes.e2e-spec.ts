@@ -100,7 +100,9 @@ describe('Driver codes by email until SMS is switched on', () => {
     const request = (phone: string) =>
       ctx.http.post('/v1/driver-auth/code/request').send({ phone }).expect(202);
 
-    // No email on the record: nothing goes out, and the reply is the usual one.
+    // A driver registered before email was compulsory, with no email: nothing goes
+    // out, and the reply is the usual one.
+    await ctx.prisma.driver.updateMany({ where: { phone: a.driverPhone }, data: { email: null } });
     const none = await request(a.driverPhone);
     expect(none.body).toMatchObject({ sent: true, via: 'EMAIL' });
     expect((await request('9000000009')).body).toEqual(none.body);

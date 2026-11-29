@@ -104,10 +104,11 @@ export function DriverFields({
           placeholder: '98300 12345',
         })}
         {f('altPhone', 'Other number (optional)', { inputMode: 'tel' })}
-        {f('email', 'Email (optional: AutoPay and emailed receipts)', {
+        {f('email', 'Email (codes, AutoPay and emailed receipts)', {
           type: 'email',
           inputMode: 'email',
           autoComplete: 'off',
+          required: true,
         })}
         <div className="field">
           <label htmlFor="d-language">Language</label>

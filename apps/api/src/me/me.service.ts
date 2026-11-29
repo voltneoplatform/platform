@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -86,6 +87,8 @@ export class MeService {
     dto: { language?: DriverLanguage; email?: string | null },
     meta: RequestMeta,
   ) {
+    // Founder, 29 Nov 2026: the email is compulsory; codes go there until SMS is on.
+    if (dto.email === null) throw new BadRequestException('Your email cannot be removed');
     const before = await this.prisma.driver.findUniqueOrThrow({ where: { id: me.id } });
     const data: { language?: DriverLanguage; email?: string | null } = {};
     if (dto.language && dto.language !== before.language) data.language = dto.language;

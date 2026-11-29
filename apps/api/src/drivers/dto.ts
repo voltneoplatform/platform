@@ -85,7 +85,9 @@ class DriverFields {
   @ApiProperty() @Transform(trim) @IsString() @Length(2, 100) name: string;
   @ApiProperty({ example: '9830012345' }) @Transform(trim) @IsString() @MaxLength(20) phone: string;
   @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(20) altPhone?: string | null;
-  @ApiPropertyOptional({ description: 'Optional: AutoPay mandates and emailed receipts' })
+  @ApiProperty({
+    description: 'Required (founder, 29 Nov 2026): codes, AutoPay mandates and emailed receipts',
+  })
   @IsOptional()
   @Transform(lowerEmail)
   @IsEmail({}, { message: 'Enter a valid email address' })
