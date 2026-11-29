@@ -887,10 +887,13 @@ describe('Agreements, installation and payments (modules 6-8)', () => {
         .post(`/v1/payments/${p.body.id}/resend-receipt`)
         .set(bearer(finance.token))
         .expect(200);
-      expect(resent.body.messages.map((m: { status: string }) => m.status)).toEqual([
-        'FAILED',
-        'SENT',
-      ]);
+      // The SMS failed and was sent again; the driver's email copy went the first time.
+      const byChannel = (c: string) =>
+        resent.body.messages
+          .filter((m: { channel: string }) => m.channel === c)
+          .map((m: { status: string }) => m.status);
+      expect(byChannel('SMS')).toEqual(['FAILED', 'SENT']);
+      expect(byChannel('EMAIL')).toEqual(['SENT']);
 
       for (const lang of ['', '?lang=HI', '?lang=EN']) {
         const pdf = await ctx.http

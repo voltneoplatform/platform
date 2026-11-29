@@ -181,6 +181,7 @@ export async function makeDriver(
       location: { lat: 22.5726, lng: 88.3639, accuracyM: 12 },
       language: 'BN',
       dateOfBirth: '1990-01-15',
+      email: `driver${n}@example.com`,
       addressLine: '12 Station Road',
       district: 'South 24 Parganas',
       pinCode: '743329',

@@ -43,6 +43,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
           phoneCheckId,
           language: 'BN',
           dateOfBirth: '1985-03-02',
+          email: 'kyc1@example.com',
           relativeRelation: 'SON_OF',
           relativeName: 'Haren Das',
           email: 'Ramesh@Example.COM',
@@ -97,6 +98,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
             phoneCheckId,
             language: 'BN',
             dateOfBirth: '1988-05-05',
+            email: 'kyc2@example.com',
             addressLine: '1 Bazar Road',
             district: 'South 24 Parganas',
             pinCode: '743610',
@@ -129,6 +131,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
         phoneCheckId: await confirmPhone(ctx, ops.token, first.phone),
         language: 'HI',
         dateOfBirth: '1987-07-07',
+        email: 'kyc3@example.com',
         addressLine: '1 Main Road',
         district: 'Kolkata',
         pinCode: '700001',
@@ -160,6 +163,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
           phone: '9000000001',
           language: 'BN',
           dateOfBirth: '1989-09-09',
+          email: 'kyc4@example.com',
           addressLine: 'x road',
           district: 'Kolkata',
           pinCode: '700001',
@@ -181,6 +185,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
         phone: '9000000003',
         language: 'BN',
         dateOfBirth: '1990-01-01',
+        email: 'kyc5@example.com',
         addressLine: 'x road',
         district: 'Kolkata',
         pinCode: '700001',
@@ -570,6 +575,7 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
       phone,
       language: 'BN',
       dateOfBirth: '1991-02-02',
+      email: 'kyc6@example.com',
       addressLine: '3 Hat Road',
       district: 'South 24 Parganas',
       pinCode: '743610',
@@ -662,6 +668,21 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
             .expect(400)
         ).body.message,
       ).toMatch(/date of birth/);
+      // Founder, 29 Nov 2026: the email is compulsory too, and cannot be removed.
+      expect(
+        (
+          await ctx.http
+            .post('/v1/drivers')
+            .set(bearer(ops.token))
+            .send(body('9830077772', { email: null }))
+            .expect(400)
+        ).body.message,
+      ).toMatch(/email/);
+      await ctx.http
+        .patch(`/v1/drivers/${d.id}`)
+        .set(bearer(ops.token))
+        .send({ email: null })
+        .expect(400);
       expect(d.onboarding).toMatchObject({
         registeredAt: location,
         consentVersion: 'reg-consent-v1',

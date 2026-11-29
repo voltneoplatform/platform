@@ -512,6 +512,8 @@ export class DriversService {
     }
     // Founder, 10 Nov 2026: a driver cannot be registered without a date of birth.
     if (!dto.dateOfBirth) throw new BadRequestException("Enter the driver's date of birth");
+    // Founder, 29 Nov 2026: codes and receipts go by email until SMS is switched on.
+    if (!dto.email) throw new BadRequestException("Enter the driver's email");
     const alt = phone(dto.altPhone, 'Alternate phone');
     checkAge(dto.dateOfBirth);
     checkRelative(dto.relativeRelation ?? null, dto.relativeName ?? null);
@@ -602,6 +604,7 @@ export class DriversService {
     if (dto.dateOfBirth === null) {
       throw new BadRequestException("The driver's date of birth cannot be removed");
     }
+    if (dto.email === null) throw new BadRequestException("The driver's email cannot be removed");
 
     await serializable(this.prisma, async (tx) => {
       const before = await tx.driver.findUnique({ where: { id } });

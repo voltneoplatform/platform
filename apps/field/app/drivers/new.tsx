@@ -64,6 +64,7 @@ export default function NewDriver() {
   // Typed as DD-MM-YYYY; the API takes YYYY-MM-DD.
   const dob = f.dateOfBirth ? dmyToIso(f.dateOfBirth) : null;
   const dobInvalid = f.dateOfBirth !== '' && dob === null;
+  const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim());
 
   async function save(acknowledgeDuplicates = false) {
     setBusy(true);
@@ -126,6 +127,8 @@ export default function NewDriver() {
           keyboardType="email-address"
           autoCapitalize="none"
         />
+        {/* Founder, 29 Nov 2026: compulsory; the registration code goes there until SMS. */}
+        {!emailOk && <Muted>{t('emailRequired')}</Muted>}
         <Choice
           label={t('driverLanguage')}
           value={language}
@@ -253,6 +256,7 @@ export default function NewDriver() {
             !relation ||
             f.relativeName.trim().length < 2 ||
             !dob ||
+            !emailOk ||
             !planId ||
             !phoneConfirmed ||
             !location.geo
