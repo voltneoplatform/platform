@@ -14,7 +14,9 @@ export const DLT_REGISTRATION: {
   templates: Record<DltKey, Record<Lang, string | null>>;
 } = {
   entityId: null,
-  header: null,
+  // Sender name submitted for approval (founder, 29 Nov 2026); nothing is sent
+  // until the entity ID and template IDs are filled in as well.
+  header: 'VSHWKM',
   templates: {
     payment_receipt: { EN: null, BN: null, HI: null },
     reminder: { EN: null, BN: null, HI: null },

@@ -122,10 +122,12 @@ describe('DLT templates', () => {
     expect(smsParts('অ'.repeat(71))).toBe(2);
   });
 
-  it('never names Volt Neo in an SMS (founder, 29 Nov 2026)', () => {
+  it('starts every SMS with the company name and never names Volt Neo (founder, 29 Nov 2026)', () => {
     for (const key of Object.keys(DLT_TEMPLATES) as DltKey[]) {
       for (const lang of LANGS) {
-        expect(DLT_TEMPLATES[key].render(lang)).not.toMatch(/volt\s*neo/i);
+        const text = DLT_TEMPLATES[key].render(lang);
+        expect(text.startsWith('Vishwakarman: ')).toBe(true);
+        expect(text).not.toMatch(/volt\s*neo/i);
       }
     }
   });
