@@ -11,6 +11,7 @@ export const hi: Messages = {
   noConnection: 'इंटरनेट कनेक्शन नहीं है। नेटवर्क देखकर फिर से कोशिश करें।',
   sessionEnded: 'फिर से साइन इन करें।',
   testSite: 'टेस्ट साइट: असली भुगतान नहीं',
+  version: 'संस्करण {v}',
   signOut: 'साइन आउट',
 
   signInTitle: 'साइन इन',

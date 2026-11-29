@@ -11,6 +11,7 @@ export const bn: Messages = {
   noConnection: 'ইন্টারনেট সংযোগ নেই। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।',
   sessionEnded: 'আবার সাইন ইন করুন।',
   testSite: 'টেস্ট সাইট: আসল পেমেন্ট নয়',
+  version: 'সংস্করণ {v}',
   signOut: 'সাইন আউট',
 
   signInTitle: 'সাইন ইন',

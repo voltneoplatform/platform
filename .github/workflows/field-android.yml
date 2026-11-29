@@ -55,6 +55,17 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @voltneo/shared run build
 
+      - name: Number this build
+        # Shown on the sign-in screen and menu (founder, 29 Nov 2026), so anyone can
+        # tell which build a phone has. Android needs the number to go up each build.
+        working-directory: apps/field
+        run: |
+          version="1.0.${GITHUB_RUN_NUMBER}"
+          jq --arg v "$version" --argjson c "${GITHUB_RUN_NUMBER}" \
+            '.expo.version = $v | .expo.android.versionCode = $c' app.json > app.tmp.json
+          mv app.tmp.json app.json
+          echo "EXPO_PUBLIC_APP_VERSION=$version (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
       - name: Name the test app apart
         if: matrix.site == 'test'
         working-directory: apps/field

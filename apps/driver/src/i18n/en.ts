@@ -13,6 +13,7 @@ export const en = {
   noConnection: 'No internet connection. Check your signal and try again.',
   sessionEnded: 'Please sign in again.',
   testSite: 'TEST SITE: not real payments',
+  version: 'Version {v}',
   signOut: 'Sign out',
 
   signInTitle: 'Sign in',

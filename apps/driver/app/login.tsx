@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LanguageSwitch } from '@/LanguageSwitch';
-import { useSession } from '@/session';
+import { APP_VERSION, useSession } from '@/session';
 import { prefs } from '@/storage';
 import { Button, C, Card, ErrorNotice, Field, Muted, Screen } from '@/ui';
 
@@ -145,6 +145,7 @@ export default function Login() {
             </>
           )}
         </Card>
+        <Muted style={{ textAlign: 'center' }}>{t('version', { v: APP_VERSION })}</Muted>
       </Screen>
     </SafeAreaView>
   );

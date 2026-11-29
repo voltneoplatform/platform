@@ -4,6 +4,7 @@ import type { Messages } from './en';
 export const hi: Messages = {
   appName: 'Volt Neo Field',
   language: 'भाषा',
+  version: 'संस्करण {v}',
   signOut: 'साइन आउट',
   cancel: 'रद्द करें',
   save: 'सेव करें',
