@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { rupees } from '@/i18n';
-import { useSession } from '@/session';
+import { APP_VERSION, useSession } from '@/session';
 import { Button, ErrorNotice, H1, Muted, Screen, Tile, useLoad } from '@/ui';
 
 interface Summary {
@@ -76,6 +76,7 @@ export default function Home() {
       )}
 
       <Button title={t('signOut')} variant="secondary" onPress={() => void signOut()} />
+      <Muted style={{ textAlign: 'center' }}>{t('version', { v: APP_VERSION })}</Muted>
     </Screen>
   );
 }

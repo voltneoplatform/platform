@@ -6,6 +6,7 @@
 export const en = {
   appName: 'Volt Neo Field',
   language: 'Language',
+  version: 'Version {v}',
   signOut: 'Sign out',
   cancel: 'Cancel',
   save: 'Save',

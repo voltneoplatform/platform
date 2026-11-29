@@ -13,6 +13,8 @@ import { LABELS, type Labels } from './i18n/labels';
 import { prefs, refreshTokenStore } from './storage';
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+/** Build number and commit, set by the Android build (founder, 29 Nov 2026). */
+export const APP_VERSION = process.env.EXPO_PUBLIC_APP_VERSION ?? 'dev';
 
 interface SessionState {
   status: 'loading' | 'signed-out' | 'signed-in';

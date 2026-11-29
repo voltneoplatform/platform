@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import type { DueNow } from '@voltneo/shared';
 import { rupees, shortDate } from '@/i18n';
 import { openPage } from '@/pdf';
-import { useSession } from '@/session';
+import { APP_VERSION, useSession } from '@/session';
 import type { Me, MyAgreement } from '@/types';
 import {
   Badge,
@@ -357,6 +357,7 @@ export default function Home() {
       />
       <EmailCard />
       <Button title={t('signOut')} variant="secondary" onPress={() => void signOut()} />
+      <Muted style={{ textAlign: 'center' }}>{t('version', { v: APP_VERSION })}</Muted>
     </Screen>
   );
 }
