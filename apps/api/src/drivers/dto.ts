@@ -231,6 +231,13 @@ export class SendPhoneCodeDto {
   @ApiProperty({ example: '9830012345' }) @Transform(trim) @IsString() @MaxLength(20) phone: string;
   @ApiProperty({ enum: DRIVER_LANGUAGES }) @IsIn(DRIVER_LANGUAGES) language: DriverLanguage;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(100) name?: string;
+  /** The driver's own email: the code goes there until SMS is switched on (founder, 29 Nov 2026). */
+  @ApiPropertyOptional({ example: 'driver@example.com' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(254)
+  email?: string;
 }
 
 export class ConfirmPhoneCodeDto {

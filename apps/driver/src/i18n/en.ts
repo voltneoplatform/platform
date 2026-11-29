@@ -19,6 +19,8 @@ export const en = {
   signInIntro: 'Enter the mobile number you gave Volt Neo. We will send you a 6-digit code.',
   phone: 'Mobile number',
   sendCode: 'Send code',
+  codeSentToEmail:
+    'If {to} is registered, a code is on its way to the email saved on your account. It works for 5 minutes. No email on your account? Ask your agent to add one.',
   codeSentTo: 'If {to} is registered with Volt Neo, a code is on its way. It works for 5 minutes.',
   code: '6-digit code',
   signIn: 'Sign in',

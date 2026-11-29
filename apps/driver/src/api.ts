@@ -146,8 +146,9 @@ export class DriverApi {
     return session;
   }
 
-  async requestCode(phone: string): Promise<void> {
-    await this.parse(
+  /** Where the code went: the email on the driver's record until SMS is on (29 Nov 2026). */
+  async requestCode(phone: string): Promise<{ via?: 'SMS' | 'EMAIL' }> {
+    return this.parse<{ via?: 'SMS' | 'EMAIL' }>(
       await this.raw(
         '/v1/driver-auth/code/request',
         { method: 'POST', body: JSON.stringify({ phone }) },

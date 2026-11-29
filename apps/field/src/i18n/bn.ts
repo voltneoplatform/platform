@@ -207,6 +207,9 @@ export const bn: Messages = {
   phoneConfirmed: 'চালকের কোড দিয়ে মোবাইল নম্বর নিশ্চিত হয়েছে।',
   phoneNotConfirmed: 'মোবাইল নম্বর নিশ্চিত হয়নি',
   confirmPhoneNow: 'কোড দিয়ে মোবাইল নম্বর নিশ্চিত করুন',
+  codeEmailedNote:
+    'চালকের ইমেল {email}-এ কোড পাঠানো হয়েছে। চালককে ইমেল খুলে কোডটি বলতে বলুন। ফর্মে এই ইমেলটিই রাখুন।',
+  codeByEmailHint: 'SMS চালু না হওয়া পর্যন্ত কোড চালকের ইমেলে যাবে: আগে ফর্মে ইমেল লিখুন।',
   codeSentNote: '{phone}-এ কোড পাঠানো হয়েছে। ১০ মিনিট কাজ করবে।',
   onboarding: 'নথিভুক্তি',
   stagePaperwork: 'কাগজপত্র: {total}টির মধ্যে {done}টি',

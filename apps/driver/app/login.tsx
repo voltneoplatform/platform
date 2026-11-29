@@ -16,6 +16,8 @@ export default function Login() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<Step>({ kind: 'phone' });
+  // Until SMS is switched on, the code goes to the email on the driver's record.
+  const [byEmail, setByEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -72,7 +74,8 @@ export default function Login() {
                 disabled={digits.length !== 10}
                 onPress={() =>
                   void run(async () => {
-                    await api.requestCode(digits);
+                    const sent = await api.requestCode(digits);
+                    setByEmail(sent.via === 'EMAIL');
                     setCode('');
                     setStep({ kind: 'code' });
                   })
@@ -83,7 +86,9 @@ export default function Login() {
           )}
           {step.kind === 'code' && (
             <>
-              <Muted>{t('codeSentTo', { to: digits })}</Muted>
+              <Muted>
+                {byEmail ? t('codeSentToEmail', { to: digits }) : t('codeSentTo', { to: digits })}
+              </Muted>
               <Field
                 testID="code"
                 label={t('code')}

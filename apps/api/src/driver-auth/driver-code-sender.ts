@@ -17,18 +17,25 @@ export interface DriverCodeMessage {
   names: string[];
   /** Driver App sign-in (default) or a registration check read out to staff. */
   purpose?: CodePurpose;
+  /**
+   * The driver's own email, for when codes go by email until SMS is switched on
+   * (founder, 29 Nov 2026). Without one, an email sender sends nothing.
+   */
+  email?: string | null;
 }
 
 export type CodePurpose = 'sign_in' | 'registration';
 
 /**
- * Delivers Driver App sign-in codes. By SMS in the driver's language once the
- * DLT sign-in template is approved; on the test site, until then, by email to
- * the founder; in development, to the server log.
+ * Delivers driver codes (Driver App sign-in, registration). By SMS once the DLT
+ * template is approved; until then by email to the driver (to the founder on the
+ * test site); in development, to the server log.
  */
 export interface DriverCodeSender {
   /** Whether a code can be delivered for a driver who reads this language. */
   canSend(language: Lang, purpose?: CodePurpose): boolean;
+  /** Whether such a code goes to the driver's email (SMS not switched on yet). */
+  viaEmail(language: Lang, purpose?: CodePurpose): boolean;
   send(m: DriverCodeMessage): Promise<void>;
 }
 
@@ -37,15 +44,22 @@ export const DRIVER_CODE_SENDER = Symbol('DRIVER_CODE_SENDER');
 /** Automated tests: keeps codes in memory. */
 export class MemoryDriverCodeSender implements DriverCodeSender {
   readonly sent: DriverCodeMessage[] = [];
+  /** Tests switch this on to act as production does before SMS is approved. */
+  emailMode = false;
   canSend(): boolean {
     return true;
+  }
+  viaEmail(): boolean {
+    return this.emailMode;
   }
   async send(m: DriverCodeMessage): Promise<void> {
     this.sent.push(m);
   }
   lastCodeFor(phone: string): string | undefined {
     for (let i = this.sent.length - 1; i >= 0; i--) {
-      if (this.sent[i]!.phone === phone) return this.sent[i]!.code;
+      if (this.sent[i]!.phone === phone && (!this.emailMode || this.sent[i]!.email)) {
+        return this.sent[i]!.code;
+      }
     }
     return undefined;
   }
@@ -56,6 +70,9 @@ export class LogDriverCodeSender implements DriverCodeSender {
   private readonly logger = new Logger('DriverCode');
   canSend(): boolean {
     return true;
+  }
+  viaEmail(): boolean {
+    return false;
   }
   async send(m: DriverCodeMessage): Promise<void> {
     const what = m.purpose === 'registration' ? 'Registration' : 'Driver App';
@@ -76,6 +93,9 @@ export class SmsDriverCodeSender implements DriverCodeSender {
       this.client.ready(purpose === 'registration' ? 'registration_code' : 'sign_in_code', language)
     );
   }
+  viaEmail(): boolean {
+    return false;
+  }
   async send(m: DriverCodeMessage): Promise<void> {
     const registration = m.purpose === 'registration';
     const p = { code: m.code, minutes: String(this.ttlMinutes) };
@@ -92,12 +112,18 @@ export class SmsDriverCodeSender implements DriverCodeSender {
   }
 }
 
-/** Test site only: emails the code to the founder while SMS cannot be sent. */
-export class TestEmailDriverCodeSender implements DriverCodeSender {
+/**
+ * Until SMS is switched on (founder, 29 Nov 2026): the code goes by email to the
+ * driver's own address. On the test site every code goes to the founder instead
+ * (`redirectTo`), naming the driver's address, so test drivers need no real email.
+ */
+export class EmailDriverCodeSender implements DriverCodeSender {
+  private readonly logger = new Logger('DriverCode');
   private readonly client: SesLike;
   constructor(
     private readonly ses: SesConfig,
-    private readonly to: string,
+    private readonly ttlMinutes: number,
+    private readonly redirectTo: string | null = null,
     client?: SesLike,
   ) {
     this.client =
@@ -110,26 +136,41 @@ export class TestEmailDriverCodeSender implements DriverCodeSender {
   canSend(): boolean {
     return true;
   }
+  viaEmail(): boolean {
+    return true;
+  }
   async send(m: DriverCodeMessage): Promise<void> {
-    const who = m.names.join(', ');
+    const to = this.redirectTo ?? m.email ?? null;
     const registration = m.purpose === 'registration';
-    const what = registration ? 'Driver registration code' : 'Driver App sign-in code';
-    const text = [
-      `${what} for ${who} (${m.phone}): ${m.code}`,
-      '',
-      'This is the Volt Neo test site. Codes come to this address because driver SMS is not switched on yet (the DLT templates are not approved).',
-    ].join('\n');
+    if (!to) {
+      // Same reply as an unknown number: the account has no email to send to.
+      this.logger.warn(
+        `No email for ${registration ? 'registration' : 'sign-in'} code to ${m.phone}`,
+      );
+      return;
+    }
+    const p = { code: m.code, minutes: String(this.ttlMinutes) };
+    // The SMS wording (English, T144/T145), so drivers see one message either way.
+    const lines = [registration ? TEXTS.EN.registrationCodeSms(p) : TEXTS.EN.signInCodeSms(p)];
+    if (this.redirectTo) {
+      lines.push(
+        '',
+        `Test site: this code is for ${m.names.join(', ')} (${m.phone}${m.email ? `, ${m.email}` : ''}). ` +
+          "On the real site it goes to the driver's own email until SMS is switched on.",
+      );
+    }
+    const subject = `${registration ? 'Registration' : 'Sign-in'} code ${m.code}`;
     await this.client.send(
       new SendEmailCommand({
         FromEmailAddress: this.ses.from,
-        Destination: { ToAddresses: [this.to] },
+        Destination: { ToAddresses: [to] },
         Content: {
           Simple: {
             Subject: {
-              Data: `[Test site] ${registration ? 'Registration' : 'Driver App'} code ${m.code} for ${who}`,
+              Data: this.redirectTo ? `[Test site] ${subject}` : subject,
               Charset: 'UTF-8',
             },
-            Body: { Text: { Data: text, Charset: 'UTF-8' } },
+            Body: { Text: { Data: lines.join('\n'), Charset: 'UTF-8' } },
           },
         },
       }),
@@ -147,6 +188,10 @@ export class RoutingDriverCodeSender implements DriverCodeSender {
     return Boolean(
       this.sms?.canSend(language, purpose) || this.fallback?.canSend(language, purpose),
     );
+  }
+  viaEmail(language: Lang, purpose?: CodePurpose): boolean {
+    if (this.sms?.canSend(language, purpose)) return false;
+    return Boolean(this.fallback?.viaEmail(language, purpose));
   }
   async send(m: DriverCodeMessage): Promise<void> {
     if (this.sms?.canSend(m.language, m.purpose)) return this.sms.send(m);

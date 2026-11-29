@@ -7,11 +7,11 @@ import { DriverAuthController } from './driver-auth.controller';
 import { DRIVER_AUDIENCE, DriverAuthService } from './driver-auth.service';
 import {
   DRIVER_CODE_SENDER,
+  EmailDriverCodeSender,
   LogDriverCodeSender,
   MemoryDriverCodeSender,
   RoutingDriverCodeSender,
   SmsDriverCodeSender,
-  TestEmailDriverCodeSender,
 } from './driver-code-sender';
 
 @Module({
@@ -38,11 +38,13 @@ import {
           ? new SmsGatewayHubClient(config.smsGatewayHub, DLT_REGISTRATION)
           : null;
         const sms = client ? new SmsDriverCodeSender(client, minutes) : null;
+        // Until SMS is switched on: email (founder, 29 Nov 2026); the test site sends
+        // every code to the founder instead.
         const fallback =
           config.nodeEnv !== 'production'
             ? new LogDriverCodeSender()
-            : config.driverCodeTestEmail && config.ses
-              ? new TestEmailDriverCodeSender(config.ses, config.driverCodeTestEmail)
+            : config.ses
+              ? new EmailDriverCodeSender(config.ses, minutes, config.driverCodeTestEmail)
               : null;
         return new RoutingDriverCodeSender(sms, fallback);
       },
