@@ -21,3 +21,4 @@ apps/field/expo-env.d.ts
 apps/driver/expo-env.d.ts
 *.apk
 *.aab
+dump.rdb

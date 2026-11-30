@@ -566,7 +566,7 @@ describe('Agreements, installation and payments (modules 6-8)', () => {
         .expect(404);
     });
 
-    it('prints the full PAN only for staff who may see full ID numbers, and logs it', async () => {
+    it('prints the full PAN for everyone who prints the agreement, and logs each print', async () => {
       const d = await approved();
       const a = (await draft(d.id).expect(201)).body;
       const reveals = () =>
@@ -579,15 +579,15 @@ describe('Agreements, installation and payments (modules 6-8)', () => {
         .set(bearer(support.token))
         .buffer(true)
         .expect(200);
-      expect(await reveals()).toBe(0);
+      expect(await reveals()).toBe(1);
       await ctx.http
         .get(`/v1/agreements/${a.id}/documents/agreement`)
         .set(bearer(ops.token))
         .buffer(true)
         .expect(200);
-      expect(await reveals()).toBe(1);
+      expect(await reveals()).toBe(2);
       const log = await ctx.prisma.auditLog.findFirstOrThrow({
-        where: { action: 'kyc.number_revealed', actorId: ops.staff.id },
+        where: { action: 'kyc.number_revealed', actorId: support.staff.id },
         orderBy: { at: 'desc' },
       });
       expect(log.after).toMatchObject({ type: 'PAN', purpose: 'agreement_print' });
