@@ -76,6 +76,8 @@ describe('Drivers, vehicles and KYC (module 5)', () => {
         'VEHICLE_RECORDED',
         'OWNER_CONSENT',
         'NOMINEE_RECORDED',
+        'CO_OWNER_ADDED',
+        'CO_OWNER_KYC_VERIFIED',
       ]);
       expect(res.body.onboarding).toMatchObject({
         stage: 'PAPERWORK',

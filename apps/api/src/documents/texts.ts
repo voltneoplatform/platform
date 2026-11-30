@@ -119,8 +119,13 @@ export interface Texts {
   paidInFullOn: string;
   ownershipPassedOn: string;
   gpsOffOn: string;
+  /** The driver and the co-owner, named together on the certificate. */
+  bothNames: (driver: string, coOwner: string) => string;
+  coOwner: string;
   certificateBody: (p: {
     driver: string;
+    /** Two owners (driver and co-owner) in the sentence. */
+    joint?: boolean;
     agreement: string;
     agreementDate: string;
     serial: string;
@@ -164,6 +169,8 @@ const EN: Texts = {
   schedule5Title: 'Schedule 5: Key facts',
   agreementNo: 'Agreement number',
   driver: 'Driver',
+  coOwner: 'Co-owner',
+  bothNames: (a, b) => `${a} and ${b}`,
   phone: 'Phone',
   vehicle: 'Vehicle',
   plan: 'Plan',
@@ -253,7 +260,7 @@ const EN: Texts = {
   ownershipPassedOn: 'Ownership passed on',
   gpsOffOn: 'GPS module switched off on',
   certificateBody: (p) =>
-    `Volt Neo confirms that ${p.driver} has paid the full amount due under Neo Own agreement ${p.agreement} dated ${p.agreementDate}. Ownership of battery serial number ${p.serial} passed to ${p.driver} on ${p.transferDate}. The GPS module was switched off on ${p.gpsOffDate}. Volt Neo's service obligations ended on that date.`,
+    `Volt Neo confirms that ${p.driver} ${p.joint ? 'have' : 'has'} paid the full amount due under Neo Own agreement ${p.agreement} dated ${p.agreementDate}. Ownership of battery serial number ${p.serial} passed to ${p.driver} on ${p.transferDate}. The GPS module was switched off on ${p.gpsOffDate}. Volt Neo's service obligations ended on that date.`,
   certificateKeep: 'Keep this certificate as proof that the battery is yours.',
   authorisedSignatory: 'Authorised signatory, name and date',
   transferredSms: (p) =>
@@ -278,6 +285,8 @@ const BN: Texts = {
   schedule5Title: 'তফসিল ৫: মূল তথ্য',
   agreementNo: 'চুক্তি নম্বর',
   driver: 'চালক',
+  coOwner: 'সহ-মালিক',
+  bothNames: (a, b) => `${a} ও ${b}`,
   phone: 'ফোন',
   vehicle: 'গাড়ি',
   plan: 'প্ল্যান',
@@ -392,6 +401,8 @@ const HI: Texts = {
   schedule5Title: 'अनुसूची 5: मुख्य बातें',
   agreementNo: 'अनुबंध संख्या',
   driver: 'चालक',
+  coOwner: 'सह-मालिक',
+  bothNames: (a, b) => `${a} और ${b}`,
   phone: 'फ़ोन',
   vehicle: 'गाड़ी',
   plan: 'प्लान',

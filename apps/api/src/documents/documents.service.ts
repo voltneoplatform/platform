@@ -37,24 +37,29 @@ export interface AgreementDocData {
   lines: readonly ScheduleLine[];
 }
 
+/** A person who signs the agreement: the driver, and the co-owner if there is one. */
+export interface PartyDetails {
+  name: string;
+  /** Whole years at the document date; null when no date of birth is recorded. */
+  age: number | null;
+  address: string;
+  phone: string;
+  /** "son of", "daughter of" or "wife of" and the name; null leaves a blank to fill in. */
+  relative: { relation: string; name: string } | null;
+  /** Identity document, with only its last four characters (UIDAI masking rules). */
+  id: { label: string; last4: string } | null;
+  /** Verified PAN: the full number only for staff allowed to see it, else the last 4. */
+  pan: { number: string | null; last4: string } | null;
+}
+
 /** What the full printed agreement adds to the schedule data. */
 export interface AgreementPackData extends AgreementDocData {
-  party: {
-    name: string;
-    /** Whole years at the document date; null when no date of birth is recorded. */
-    age: number | null;
-    address: string;
-    phone: string;
-    /** "son of", "daughter of" or "wife of" and the name; null leaves a blank to fill in. */
-    relative: { relation: string; name: string } | null;
-    /** Identity document, with only its last four characters (UIDAI masking rules). */
-    id: { label: string; last4: string } | null;
-    /**
-     * Verified PAN (founder, 31 Oct 2026): the full number for staff allowed to
-     * see full ID numbers, otherwise only the last 4; null leaves a blank.
-     */
-    pan: { number: string | null; last4: string } | null;
-  };
+  /**
+   * The co-owner, a joint owner and payer (founder, 30 Nov 2026), signs as a
+   * second party. REQUIRES VALIDATION: the lawyer reviews this wording.
+   */
+  coOwner: (PartyDetails & { relationToDriver: string }) | null;
+  party: PartyDetails;
   vehicleDetail: {
     type: string;
     registration: string | null;
@@ -88,6 +93,8 @@ export interface ReceiptDocData {
 export interface CertificateDocData {
   certificateNumber: string;
   driverName: string;
+  /** Named on the certificate with the driver (founder, 30 Nov 2026). */
+  coOwnerName: string | null;
   agreementNumber: string;
   agreementDate: string;
   batteryType: string;
@@ -309,21 +316,37 @@ export class DocumentsService {
     ]);
     pdf.centered('AND');
     const p = data.party;
+    const co = data.coOwner;
+    const details = (x: PartyDetails) =>
+      `, ${x.relative ? `${x.relative.relation} ${x.relative.name}` : `son / daughter / wife of ${blank(24)}`}, aged ${x.age === null ? `${blank(4)}` : `about ${x.age}`} years, ` +
+      `residing at ${x.address}, mobile ${x.phone}, ` +
+      (x.id ? `holding ${x.id.label} number ending ${x.id.last4} and ` : 'holding ') +
+      (x.pan
+        ? x.pan.number
+          ? `PAN ${x.pan.number} `
+          : `PAN ending ${x.pan.last4} `
+        : `PAN ${blank(14)} `);
     pdf.para([
       { text: p.name.toUpperCase(), bold: true },
       {
         text:
-          `, ${p.relative ? `${p.relative.relation} ${p.relative.name}` : `son / daughter / wife of ${blank(24)}`}, aged ${p.age === null ? `${blank(4)}` : `about ${p.age}`} years, ` +
-          `residing at ${p.address}, mobile ${p.phone}, ` +
-          (p.id ? `holding ${p.id.label} number ending ${p.id.last4} and ` : 'holding ') +
-          (p.pan
-            ? p.pan.number
-              ? `PAN ${p.pan.number} `
-              : `PAN ending ${p.pan.last4} `
-            : `PAN ${blank(14)} `) +
-          '(called "you" or "the Driver" in this agreement), of the OTHER PART.',
+          details(p) +
+          (co
+            ? '(called "the Driver" in this agreement);'
+            : '(called "you" or "the Driver" in this agreement), of the OTHER PART.'),
       },
     ]);
+    if (co) {
+      pdf.centered('AND');
+      pdf.para([
+        { text: co.name.toUpperCase(), bold: true },
+        {
+          text:
+            `${details(co).trimEnd()}, the Driver's ${co.relationToDriver.toLowerCase()} (called "the Co-owner" in this agreement). ` +
+            'The Driver and the Co-owner are together called "you" in this agreement, and are of the OTHER PART.',
+        },
+      ]);
+    }
     pdf.para('Volt Neo and you are together called the "parties". The parties agree as follows.');
 
     pdf.parts(
@@ -335,11 +358,12 @@ export class DocumentsService {
         recoveryAfterDays: RECOVERY_AFTER_DAYS,
         serviceHours: SERVICE_RESPONSE_HOURS,
         headOfficeAddress: COMPANY.address,
+        coOwnerName: co?.name ?? null,
       }),
     );
 
     // --- Signatures: kept together on one page ------------------------------------
-    pdf.ensure(560);
+    pdf.ensure(co ? 660 : 560);
     pdf.heading('SIGNATURES');
     pdf.para(
       'IN WITNESS WHEREOF the parties have signed this agreement on the date and at the place first written above.',
@@ -354,9 +378,15 @@ export class DocumentsService {
         lines: ['Signature', 'Date'],
         thumb: true,
       },
+      ...(co
+        ? [
+            { heading: `The Co-owner: ${co.name}`, lines: ['Signature', 'Date'], thumb: true },
+            { heading: '', lines: [] },
+          ]
+        : []),
     ]);
     pdf.para(
-      `Explained to the Driver in ${blank(18)} (Bengali / Hindi / English) by the Volt Neo staff member below, before signing. The Driver's preferred language is ${LANGUAGE_NAMES[data.driverLanguage]}.`,
+      `Explained to the Driver${co ? ' and the Co-owner' : ''} in ${blank(18)} (Bengali / Hindi / English) by the Volt Neo staff member below, before signing. The Driver's preferred language is ${LANGUAGE_NAMES[data.driverLanguage]}.`,
     );
     pdf.signatureBoxes([
       { heading: 'Explained by', lines: ['Signature', 'Name and staff ID'] },
@@ -468,7 +498,12 @@ export class DocumentsService {
         heading: 'Driver: this Schedule was explained to me',
         lines: ['Signature or thumb impression'],
       },
-      { heading: '', lines: [] },
+      co
+        ? {
+            heading: 'Co-owner: this Schedule was explained to me',
+            lines: ['Signature or thumb impression'],
+          }
+        : { heading: '', lines: [] },
     ]);
 
     pdf.heading('SCHEDULE 5: KEY FACTS');
@@ -481,7 +516,9 @@ export class DocumentsService {
     pdf.blocks(schedule6(SCHEDULE6_PROVIDERS));
     pdf.signatureBoxes([
       { heading: 'Driver', lines: ['Signature or thumb impression', 'Date'] },
-      { heading: '', lines: [] },
+      co
+        ? { heading: 'Co-owner', lines: ['Signature or thumb impression', 'Date'] }
+        : { heading: '', lines: [] },
     ]);
 
     if (!v.ownedByDriver) {
@@ -512,10 +549,15 @@ export class DocumentsService {
     }
 
     pdf.heading('SCHEDULE 8: OWNERSHIP TRANSFER CERTIFICATE');
-    pdf.para('Issued by Volt Neo when the Battery becomes yours (clause E9).');
+    pdf.para(
+      co
+        ? `Issued by Volt Neo when the Battery becomes yours (clause E9). It names both ${p.name} and ${co.name}.`
+        : 'Issued by Volt Neo when the Battery becomes yours (clause E9).',
+    );
 
     return pdf.finish(
       `Neo Own Agreement ${data.number} · ${data.documentVersion} · rev ${data.scheduleRevision} · ref ${ref}`,
+      co ? ['Driver', 'Co-owner', 'For Volt Neo'] : undefined,
     );
   }
 
@@ -572,9 +614,13 @@ export class DocumentsService {
         'warn',
       );
     }
+    const owners = data.coOwnerName
+      ? t.bothNames(data.driverName, data.coOwnerName)
+      : data.driverName;
     pdf.paragraph(
       t.certificateBody({
-        driver: data.driverName,
+        driver: owners,
+        joint: !!data.coOwnerName,
         agreement: data.agreementNumber,
         agreementDate: docDate(data.agreementDate),
         serial: data.serial,
@@ -585,6 +631,7 @@ export class DocumentsService {
     pdf.rows([
       [t.certificateNo, data.certificateNumber],
       [t.driver, data.driverName],
+      ...(data.coOwnerName ? [[t.coOwner, data.coOwnerName] as const] : []),
       [t.agreementNo, data.agreementNumber],
       [t.agreementDate, docDate(data.agreementDate)],
       [t.battery, `${data.serial} (${data.batteryType})`],

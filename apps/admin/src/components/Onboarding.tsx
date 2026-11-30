@@ -351,6 +351,12 @@ export function OnboardingCard({
             <dd>{o.approvalReason}</dd>
           </>
         )}
+        {o.approval === 'AWAITING' && o.approvalReason && (
+          <>
+            <dt>Approve again</dt>
+            <dd>{o.approvalReason}</dd>
+          </>
+        )}
       </dl>
 
       {manage && !o.phoneVerifiedAt && (

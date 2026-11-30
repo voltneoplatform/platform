@@ -148,6 +148,10 @@ export class ApiClient {
     return this.request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
   }
 
+  delete<T>(path: string): Promise<T> {
+    return this.request<T>(path, { method: 'DELETE' });
+  }
+
   /** Login steps never trigger a refresh. */
   async publicPost<T>(path: string, body: unknown): Promise<T> {
     const res = await this.raw(path, { method: 'POST', body: JSON.stringify(body) }, false);

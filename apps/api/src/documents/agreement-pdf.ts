@@ -300,7 +300,7 @@ export class AgreementPdf {
   }
 
   /** Footer on every page, then the finished file. */
-  finish(left: string): Promise<Buffer> {
+  finish(left: string, initials: readonly string[] = ['Driver', 'For Volt Neo']): Promise<Buffer> {
     const d = this.doc;
     const range = d.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
@@ -318,11 +318,11 @@ export class AgreementPdf {
         width: this.width * 0.28,
         align: 'right',
       });
-      // Initial boxes: both parties initial every page.
+      // Initial boxes: every party initials every page (the co-owner too, when there is one).
       const by = y + 16;
-      const boxes = ['Driver', 'For Volt Neo'];
-      boxes.forEach((label, j) => {
-        const x = M.left + j * 170;
+      const step = initials.length > 2 ? 158 : 170;
+      initials.forEach((label, j) => {
+        const x = M.left + j * step;
         d.text(`Initials (${label})`, x, by + 8, { width: 80 });
         d.rect(x + 82, by, 70, 24)
           .lineWidth(0.5)

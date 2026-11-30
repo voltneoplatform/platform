@@ -50,6 +50,8 @@ export default function NewDriver() {
   const [vehicleType, setVehicleType] = useState<VehicleType>('TOTO');
   const [relation, setRelation] = useState<RelativeRelation | null>(null);
   const [owns, setOwns] = useState(true);
+  // Founder, 30 Nov 2026: an optional co-owner, added right after saving.
+  const [hasCoOwner, setHasCoOwner] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [dups, setDups] = useState<Duplicate[] | null>(null);
@@ -99,7 +101,7 @@ export default function NewDriver() {
           acknowledgeDuplicates,
         },
       });
-      router.replace(`/drivers/${d.id}`);
+      router.replace(hasCoOwner ? `/drivers/${d.id}?coOwner=1` : `/drivers/${d.id}`);
     } catch (err) {
       const body =
         err instanceof ApiError ? (err.body as { code?: string; duplicates?: Duplicate[] }) : null;
@@ -212,6 +214,10 @@ export default function NewDriver() {
             <Muted>{t('ownerConsentNote')}</Muted>
           </>
         )}
+      </Card>
+      <Card>
+        <Check label={t('hasCoOwner')} value={hasCoOwner} onChange={setHasCoOwner} />
+        {hasCoOwner && <Muted>{t('hasCoOwnerNote')}</Muted>}
       </Card>
       <Card>
         <PlanPicker value={planId} onChange={setPlanId} />

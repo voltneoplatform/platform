@@ -52,6 +52,7 @@ export class OwnershipService {
       where: { id },
       include: {
         driver: true,
+        coOwner: true,
         battery: true,
         batteryType: true,
         instalments: { orderBy: { sequence: 'asc' } },
@@ -311,6 +312,7 @@ export class OwnershipService {
       {
         certificateNumber: t.certificateNumber,
         driverName: a.driver.name,
+        coOwnerName: a.coOwner?.name ?? null,
         agreementNumber: a.number,
         agreementDate: istDate(a.signedAt ?? a.createdAt),
         batteryType: a.batteryType.name,

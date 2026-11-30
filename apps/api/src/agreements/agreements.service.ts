@@ -117,6 +117,7 @@ export function ageOn(dob: string, on: string): number {
 
 const fullInclude = {
   driver: true,
+  coOwner: true,
   vehicle: true,
   planVersion: { include: { plan: true } },
   batteryType: true,
@@ -367,6 +368,15 @@ export class AgreementsService implements OnModuleInit {
         phone: a.driver.phone,
         language: a.driver.language,
       },
+      /** Signs with the driver and is named on the certificate (founder, 30 Nov 2026). */
+      coOwner: a.coOwner
+        ? {
+            id: a.coOwner.id,
+            name: a.coOwner.name,
+            relationToDriver: a.coOwner.relationToDriver,
+            phone: a.coOwner.phone,
+          }
+        : null,
       vehicle: {
         id: a.vehicle.id,
         registration: a.vehicle.registration,
@@ -717,6 +727,10 @@ export class AgreementsService implements OnModuleInit {
     const id = await serializable(this.prisma, async (tx) => {
       const { driver, versionId } = await this.approvedDriverPlan(tx, dto.driverId);
       const vehicle = await this.currentVehicle(tx, driver.id);
+      const coOwner = await tx.coOwner.findFirst({
+        where: { driverId: driver.id, removedAt: null },
+        select: { id: true },
+      });
       const battery = await this.assignableBattery(tx, dto.batteryId);
       const terms = await this.terms(tx, {
         planVersionId: versionId,
@@ -730,6 +744,7 @@ export class AgreementsService implements OnModuleInit {
           data: {
             number: agreementNumber(seq),
             driverId: driver.id,
+            coOwnerId: coOwner?.id ?? null,
             vehicleId: vehicle.id,
             ...terms,
             batteryId: battery.id,
@@ -1377,40 +1392,59 @@ export class AgreementsService implements OnModuleInit {
   async agreementDocument(id: string, actor: AuthenticatedStaff, meta: RequestMeta) {
     const a = await this.loadFull(id);
     if (a.state === 'CANCELLED') throw new ConflictException('This agreement was cancelled');
-    const ids = await this.prisma.kycDocument.findMany({
-      where: { driverId: a.driverId, status: 'VERIFIED', numberLast4: { not: null } },
-      select: { type: true, numberLast4: true },
-    });
-    // The PAN has its own place in the parties line, so another ID comes first.
-    const id0 =
-      ID_PREFERENCE.filter((t) => t !== 'PAN')
-        .map((t) => ids.find((d) => d.type === t))
-        .find(Boolean) ?? null;
-    const pan = await this.drivers.panForAgreement(a.driverId, actor, meta);
-    const d = a.driver;
     const today = istDate(new Date());
-    const dob = dateOnly(d.dateOfBirth);
-    const pdf = await this.documents.agreement({
-      ...this.docData(a),
-      party: {
-        name: d.name,
+    // The driver's and the co-owner's details are printed the same way.
+    const partyOf = async (
+      person: NonNullable<AgreementFull['coOwner']> | AgreementFull['driver'],
+      coOwnerId: string | null,
+    ) => {
+      const ids = await this.prisma.kycDocument.findMany({
+        where: { driverId: a.driverId, coOwnerId, status: 'VERIFIED', numberLast4: { not: null } },
+        select: { type: true, numberLast4: true },
+      });
+      // The PAN has its own place in the parties line, so another ID comes first.
+      const id0 =
+        ID_PREFERENCE.filter((t) => t !== 'PAN')
+          .map((t) => ids.find((d) => d.type === t))
+          .find(Boolean) ?? null;
+      const dob = dateOnly(person.dateOfBirth);
+      return {
+        name: person.name,
         age: dob ? ageOn(dob, today) : null,
         relative:
-          d.relativeRelation && d.relativeName
-            ? { relation: RELATIVE_RELATION_LABELS[d.relativeRelation], name: d.relativeName }
+          person.relativeRelation && person.relativeName
+            ? {
+                relation: RELATIVE_RELATION_LABELS[person.relativeRelation],
+                name: person.relativeName,
+              }
             : null,
-        address: [d.addressLine, d.area, d.district, `${d.state} ${d.pinCode}`]
+        address: [
+          person.addressLine,
+          person.area,
+          person.district,
+          `${person.state} ${person.pinCode}`,
+        ]
           .filter(Boolean)
           .join(', '),
-        phone: d.phone,
+        phone: person.phone,
         id: id0
           ? {
               label: ID_LABELS[id0.type as (typeof ID_PREFERENCE)[number]],
               last4: id0.numberLast4!,
             }
           : null,
-        pan,
-      },
+        pan: await this.drivers.panForAgreement(a.driverId, actor, meta, coOwnerId),
+      };
+    };
+    const pdf = await this.documents.agreement({
+      ...this.docData(a),
+      party: await partyOf(a.driver, null),
+      coOwner: a.coOwner
+        ? {
+            ...(await partyOf(a.coOwner, a.coOwner.id)),
+            relationToDriver: a.coOwner.relationToDriver,
+          }
+        : null,
       vehicleDetail: {
         type: VEHICLE_LABELS[a.vehicle.type],
         registration: a.vehicle.registration,

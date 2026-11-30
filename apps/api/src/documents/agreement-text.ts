@@ -31,6 +31,8 @@ export interface AgreementTextValues {
   recoveryAfterDays: number;
   serviceHours: number;
   headOfficeAddress: string;
+  /** The co-owner who signs with the driver (founder, 30 Nov 2026); null when there is none. */
+  coOwnerName?: string | null;
 }
 
 /** A blank that still needs a decision; printed so it cannot be overlooked. */
@@ -43,6 +45,30 @@ export function ordinal(n: number): string {
     ? 'th'
     : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th');
   return `${n}${suffix}`;
+}
+
+/**
+ * Clause A8, printed only when the driver has a co-owner (founder, 30 Nov 2026:
+ * a joint owner and payer). REQUIRES VALIDATION: added after the lawyer's
+ * approval of 28 Nov 2026, so the lawyer must review it before it is signed.
+ */
+export function coOwnerClause(name: string): Clause {
+  return {
+    no: 'A8',
+    title: 'Co-owner',
+    blocks: [
+      `${name} (the Co-owner) signs this agreement together with the Driver. In this agreement, "you" means the Driver and the Co-owner, together and each of them.`,
+      {
+        ol: [
+          'The Driver and the Co-owner are each responsible for the whole of the Down Payment, every Instalment and every Late Fee. Volt Neo may ask either of them, or both, for any amount that is due.',
+          'Each of them must keep every other promise in this agreement. The Driver is the person who uses the Battery day to day.',
+          'A notice Volt Neo gives to the Driver also counts as notice to the Co-owner.',
+          'When the Battery becomes your property under clause E9, it becomes the property of the Driver and the Co-owner together, and both are named on the Ownership Transfer Certificate.',
+          'The Co-owner cannot be removed or replaced while this agreement is in force, unless Head Office agrees under clause A6.',
+        ],
+      },
+    ],
+  };
 }
 
 export function agreementParts(v: AgreementTextValues): Part[] {
@@ -125,6 +151,7 @@ export function agreementParts(v: AgreementTextValues): Part[] {
             'If this agreement and a Schedule say different things, Schedule 1 applies to amounts and dates, and this agreement applies to everything else.',
           ],
         },
+        ...(v.coOwnerName ? [coOwnerClause(v.coOwnerName)] : []),
       ],
     },
     {
