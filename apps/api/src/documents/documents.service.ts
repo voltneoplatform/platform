@@ -48,7 +48,7 @@ export interface PartyDetails {
   relative: { relation: string; name: string } | null;
   /** Identity document, with only its last four characters (UIDAI masking rules). */
   id: { label: string; last4: string } | null;
-  /** Verified PAN: the full number only for staff allowed to see it, else the last 4. */
+  /** Verified PAN in full (T150); the last 4 only if no full number is stored. */
   pan: { number: string | null; last4: string } | null;
 }
 

@@ -22,7 +22,6 @@ import {
   coOwnerKyc,
   docNumberProblem,
   kycDocLabel,
-  hasPermission,
   maskDocNumber,
   normaliseIndianMobile,
   normaliseRegistration,
@@ -1462,9 +1461,9 @@ export class DriversService {
       select: { id: true, numberLast4: true, numberEncrypted: true },
     });
     if (!pan?.numberLast4) return null;
-    if (!hasPermission(actor.role, 'kyc.view_full') || !pan.numberEncrypted) {
-      return { number: null, last4: pan.numberLast4 };
-    }
+    // Founder, 1 Dec 2026 (T150): the full PAN is printed for everyone who may
+    // print the agreement, not only staff with kyc.view_full. Each print is logged.
+    if (!pan.numberEncrypted) return { number: null, last4: pan.numberLast4 };
     await this.audit.record({
       actorType: 'STAFF',
       actorId: actor.id,
