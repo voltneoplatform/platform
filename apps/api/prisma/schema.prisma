@@ -560,6 +560,8 @@ model Driver {
   approvalReason  String?        @map("approval_reason")
   approvedById    String?        @map("approved_by_id") @db.Uuid
   approvedAt      DateTime?      @map("approved_at") @db.Timestamptz(3)
+  /// Head office asked for a co-owner before approval (founder, 30 Nov 2026)
+  coOwnerRequired Boolean        @default(false) @map("co_owner_required")
   createdById     String?        @map("created_by_id") @db.Uuid
   createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -570,6 +572,7 @@ model Driver {
   referredByReferrerId String?   @map("referred_by_referrer_id") @db.Uuid
   referredByReferrer   Referrer? @relation(fields: [referredByReferrerId], references: [id], onDelete: Restrict)
   kycDocuments KycDocument[]
+  coOwners     CoOwner[]
   vehicles     Vehicle[]
   batteries    Battery[]
   agreements   Agreement[]
@@ -699,14 +702,53 @@ model KycDocument {
   verifiedAt      DateTime?  @map("verified_at") @db.Timestamptz(3)
   rejectionReason String?    @map("rejection_reason")
   uploadedById    String?    @map("uploaded_by_id") @db.Uuid
+  /// Set when the document belongs to the driver's co-owner, not the driver
+  coOwnerId       String?    @map("co_owner_id") @db.Uuid
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  driver Driver @relation(fields: [driverId], references: [id])
+  driver  Driver   @relation(fields: [driverId], references: [id])
+  coOwner CoOwner? @relation(fields: [coOwnerId], references: [id])
 
   @@index([driverId])
   @@index([numberIndex])
+  @@index([coOwnerId])
   @@map("kyc_documents")
+}
+
+/// co_owners: a joint owner and payer who signs the agreement with the driver
+/// and is named on the ownership certificate (founder, 30 Nov 2026). Optional;
+/// one current co-owner per driver. A removed co-owner is kept, with their
+/// documents, for the record.
+model CoOwner {
+  id               String            @id @default(uuid()) @db.Uuid
+  driverId         String            @map("driver_id") @db.Uuid
+  name             String
+  /// How the co-owner is related to the driver, e.g. wife, father, brother
+  relationToDriver String            @map("relation_to_driver")
+  /// "Son / daughter / wife of" in the agreement (both or neither)
+  relativeRelation RelativeRelation? @map("relative_relation")
+  relativeName     String?           @map("relative_name")
+  phone            String
+  email            String?
+  dateOfBirth      DateTime          @map("date_of_birth") @db.Date
+  addressLine      String            @map("address_line")
+  area             String?
+  district         String
+  state            String            @default("West Bengal")
+  pinCode          String            @map("pin_code")
+  removedAt        DateTime?         @map("removed_at") @db.Timestamptz(3)
+  removedById      String?           @map("removed_by_id") @db.Uuid
+  createdById      String?           @map("created_by_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  driver       Driver        @relation(fields: [driverId], references: [id])
+  kycDocuments KycDocument[]
+  agreements   Agreement[]
+
+  @@index([driverId])
+  @@map("co_owners")
 }
 
 /// vehicles: the driver's vehicle. For renter-drivers the owner's details and
@@ -816,6 +858,8 @@ model Agreement {
   notes               String?
   /// The battery changed after signing: the driver signs a corrected agreement before installation
   resignRequired      Boolean         @default(false) @map("resign_required")
+  /// The driver's co-owner when the agreement was prepared; signs it and is named on the certificate
+  coOwnerId           String?         @map("co_owner_id") @db.Uuid
   createdById         String?         @map("created_by_id") @db.Uuid
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -823,6 +867,7 @@ model Agreement {
   batteryChanges  AgreementBatteryChange[]
   resignings      AgreementResigning[]
   driver          Driver              @relation(fields: [driverId], references: [id])
+  coOwner         CoOwner?            @relation(fields: [coOwnerId], references: [id])
   vehicle         Vehicle             @relation(fields: [vehicleId], references: [id])
   planVersion     PlanVersion         @relation(fields: [planVersionId], references: [id])
   batteryType     BatteryType         @relation(fields: [batteryTypeId], references: [id])

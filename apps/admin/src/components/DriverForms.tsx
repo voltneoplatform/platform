@@ -8,7 +8,7 @@ import {
   VEHICLE_TYPES,
   VEHICLE_TYPE_LABELS,
 } from '@voltneo/shared';
-import type { DriverDetail, VehicleView } from '@/lib/types';
+import type { CoOwnerView, DriverDetail, VehicleView } from '@/lib/types';
 
 export interface DriverDraft {
   name: string;
@@ -278,6 +278,158 @@ export function VehicleFields({
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Co-owner (founder, 30 Nov 2026): a joint owner and payer who signs the
+// agreement with the driver and is named on the ownership certificate.
+// ---------------------------------------------------------------------------
+
+export interface CoOwnerDraft {
+  name: string;
+  relationToDriver: string;
+  relativeRelation: string;
+  relativeName: string;
+  phone: string;
+  email: string;
+  dateOfBirth: string;
+  addressLine: string;
+  area: string;
+  district: string;
+  state: string;
+  pinCode: string;
+}
+
+export function coOwnerDraft(c?: CoOwnerView | null): CoOwnerDraft {
+  return {
+    name: c?.name ?? '',
+    relationToDriver: c?.relationToDriver ?? '',
+    relativeRelation: c?.relative?.relation ?? '',
+    relativeName: c?.relative?.name ?? '',
+    phone: c?.phone.replace(/^\+91/, '') ?? '',
+    email: c?.email ?? '',
+    dateOfBirth: c?.dateOfBirth ?? '',
+    addressLine: c?.addressLine ?? '',
+    area: c?.area ?? '',
+    district: c?.district ?? '',
+    state: c?.state ?? 'West Bengal',
+    pinCode: c?.pinCode ?? '',
+  };
+}
+
+export function coOwnerPayload(c: CoOwnerDraft) {
+  const n = (s: string) => (s.trim() === '' ? null : s.trim());
+  return {
+    name: c.name,
+    relationToDriver: c.relationToDriver,
+    relativeRelation: n(c.relativeRelation),
+    relativeName: n(c.relativeName),
+    phone: c.phone,
+    email: n(c.email),
+    dateOfBirth: c.dateOfBirth,
+    addressLine: c.addressLine,
+    area: n(c.area),
+    district: c.district,
+    state: c.state || 'West Bengal',
+    pinCode: c.pinCode,
+  };
+}
+
+export function CoOwnerFields({
+  value,
+  onChange,
+  driver,
+}: {
+  value: CoOwnerDraft;
+  onChange: (c: CoOwnerDraft) => void;
+  /** Lets the address be copied from the driver's. */
+  driver: DriverDetail;
+}) {
+  const f = (
+    k: keyof CoOwnerDraft,
+    label: string,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
+    <div className="field">
+      <label htmlFor={`c-${k}`}>{label}</label>
+      <input
+        id={`c-${k}`}
+        value={value[k]}
+        onChange={(e) => onChange({ ...value, [k]: e.target.value })}
+        {...props}
+      />
+    </div>
+  );
+  return (
+    <>
+      <div className="form-grid">
+        {f('name', 'Full name', { required: true, minLength: 2 })}
+        {f('relationToDriver', 'Relation to the driver', {
+          required: true,
+          minLength: 2,
+          placeholder: 'e.g. Wife, Father, Brother',
+        })}
+        {f('phone', 'Mobile number', {
+          required: true,
+          inputMode: 'tel',
+          placeholder: '98300 12345',
+        })}
+        {f('email', 'Email (optional)', { type: 'email', inputMode: 'email', autoComplete: 'off' })}
+        {f('dateOfBirth', 'Date of birth', { type: 'date', required: true })}
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="c-relativeRelation">Son / daughter / wife of</label>
+          <select
+            id="c-relativeRelation"
+            value={value.relativeRelation}
+            onChange={(e) => onChange({ ...value, relativeRelation: e.target.value })}
+          >
+            <option value="">Not given: written by hand</option>
+            {RELATIVE_RELATIONS.map((r) => (
+              <option key={r} value={r}>
+                {RELATIVE_RELATION_LABELS[r][0]!.toUpperCase() +
+                  RELATIVE_RELATION_LABELS[r].slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {f('relativeName', "Father's or husband's name", {
+          minLength: 2,
+          required: !!value.relativeRelation,
+        })}
+      </div>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <button
+          type="button"
+          onClick={() =>
+            onChange({
+              ...value,
+              addressLine: driver.addressLine,
+              area: driver.area ?? '',
+              district: driver.district,
+              state: driver.state,
+              pinCode: driver.pinCode,
+            })
+          }
+        >
+          Same address as the driver
+        </button>
+      </div>
+      <div className="form-grid">
+        {f('addressLine', 'Address', { required: true, minLength: 3 })}
+        {f('area', 'Area / locality')}
+        {f('district', 'District', { required: true })}
+        {f('state', 'State', { required: true })}
+        {f('pinCode', 'PIN code', {
+          required: true,
+          inputMode: 'numeric',
+          pattern: '[1-9][0-9]{5}',
+          maxLength: 6,
+        })}
+      </div>
     </>
   );
 }

@@ -126,8 +126,14 @@ export default function AgreementPage() {
             <span className="mono">{a.number}</span> <AgreementStateBadge state={a.state} />
           </h1>
           <p className="muted">
-            <Link href={`/drivers/${a.driver.id}`}>{a.driver.name}</Link> ·{' '}
-            <span className="mono">{a.driver.phone}</span> · {a.plan.names.EN} ({a.plan.code} v
+            <Link href={`/drivers/${a.driver.id}`}>{a.driver.name}</Link>
+            {a.coOwner && (
+              <>
+                {' '}
+                with co-owner {a.coOwner.name} ({a.coOwner.relationToDriver})
+              </>
+            )}{' '}
+            · <span className="mono">{a.driver.phone}</span> · {a.plan.names.EN} ({a.plan.code} v
             {a.plan.version})
           </p>
         </div>

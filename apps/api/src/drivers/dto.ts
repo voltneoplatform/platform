@@ -290,6 +290,53 @@ export class UploadKycDto {
   usedForAddress?: boolean;
 
   @IsOptional() @Transform(toBool) @IsBoolean() acknowledgeDuplicates?: boolean;
+
+  @ApiPropertyOptional({ description: "The document is the co-owner's, not the driver's" })
+  @IsOptional()
+  @Transform(toBool)
+  @IsBoolean()
+  coOwner?: boolean;
+}
+
+/** The driver's co-owner: a joint owner and payer (founder, 30 Nov 2026). */
+export class CoOwnerDto {
+  @ApiProperty() @Transform(trim) @IsString() @Length(2, 100) name: string;
+  @ApiProperty({ example: 'Wife', description: 'How the co-owner is related to the driver' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 40)
+  relationToDriver: string;
+  @ApiPropertyOptional({ enum: RELATIVE_RELATIONS, description: 'Son, daughter or wife of' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsIn(RELATIVE_RELATIONS)
+  relativeRelation?: RelativeRelation | null;
+  @IsOptional() @Transform(emptyToNull) @IsString() @Length(2, 100) relativeName?: string | null;
+  @ApiProperty({ example: '9830012345' }) @Transform(trim) @IsString() @MaxLength(20) phone: string;
+  @IsOptional()
+  @Transform(lowerEmail)
+  @IsEmail({}, { message: 'Enter a valid email address' })
+  @MaxLength(254)
+  email?: string | null;
+  @ApiProperty({ example: '1990-06-01' })
+  @Transform(trim)
+  @Matches(DATE, { message: 'dateOfBirth must be YYYY-MM-DD' })
+  dateOfBirth: string;
+  @ApiProperty() @Transform(trim) @IsString() @Length(3, 200) addressLine: string;
+  @IsOptional() @Transform(emptyToNull) @IsString() @MaxLength(100) area?: string | null;
+  @ApiProperty() @Transform(trim) @IsString() @Length(2, 60) district: string;
+  @IsOptional() @Transform(trim) @IsString() @Length(2, 60) state?: string;
+  @ApiProperty({ example: '700001' })
+  @Transform(trim)
+  @Matches(PIN, { message: 'pinCode must be 6 digits' })
+  pinCode: string;
+}
+
+export class CoOwnerRequiredDto {
+  @ApiProperty({ description: 'Head office asks for a co-owner before approval' })
+  @Transform(toBool)
+  @IsBoolean()
+  required: boolean;
 }
 
 export class RejectKycDto {

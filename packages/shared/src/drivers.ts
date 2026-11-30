@@ -193,6 +193,11 @@ export interface ReadinessInput {
     usedForAddress: boolean;
   }[];
   vehicle: { ownedByDriver: boolean; ownerConsentUploaded: boolean } | null;
+  /**
+   * The driver's co-owner (founder, 30 Nov 2026): optional, unless head office
+   * asked for one. When there is one, their documents are checked like the driver's.
+   */
+  coOwner?: { required: boolean; present: boolean; documents: ReadinessInput['documents'] };
 }
 
 export const READINESS_ITEMS = [
@@ -206,6 +211,8 @@ export const READINESS_ITEMS = [
   'VEHICLE_RECORDED',
   'OWNER_CONSENT',
   'NOMINEE_RECORDED',
+  'CO_OWNER_ADDED',
+  'CO_OWNER_KYC_VERIFIED',
 ] as const;
 export type ReadinessItem = (typeof READINESS_ITEMS)[number];
 
@@ -220,6 +227,8 @@ export const READINESS_LABELS: Record<ReadinessItem, string> = {
   VEHICLE_RECORDED: 'Vehicle recorded',
   OWNER_CONSENT: "Vehicle owner's consent uploaded (renter-drivers)",
   NOMINEE_RECORDED: 'Nominee recorded',
+  CO_OWNER_ADDED: 'Co-owner added (head office asked for one)',
+  CO_OWNER_KYC_VERIFIED: "Co-owner's identity, PAN, address and photo verified",
 };
 
 export interface Readiness {
@@ -263,8 +272,56 @@ export function readiness(input: ReadinessInput): Readiness {
       done: !renter || !!input.vehicle?.ownerConsentUploaded,
     },
     { item: 'NOMINEE_RECORDED', applies: true, done: input.nomineeRecorded },
+    {
+      item: 'CO_OWNER_ADDED',
+      applies: !!input.coOwner?.required,
+      done: !input.coOwner?.required || input.coOwner.present,
+    },
+    {
+      item: 'CO_OWNER_KYC_VERIFIED',
+      applies: !!(input.coOwner?.present || input.coOwner?.required),
+      done:
+        !input.coOwner?.present && !input.coOwner?.required
+          ? true
+          : !!input.coOwner?.present && coOwnerKyc(input.coOwner.documents).every((c) => c.done),
+    },
   ];
   return { ready: items.every((i) => i.done), items };
+}
+
+// ---------------------------------------------------------------------------
+// Co-owner (founder, 30 Nov 2026): a joint owner and payer, optional per
+// driver. PROPOSED: the same four documents as the driver (identity, PAN,
+// proof of address, photo), verified by head office.
+// ---------------------------------------------------------------------------
+
+export const CO_OWNER_KYC_ITEMS = ['IDENTITY', 'PAN', 'ADDRESS', 'PHOTO'] as const;
+export type CoOwnerKycItem = (typeof CO_OWNER_KYC_ITEMS)[number];
+export const CO_OWNER_KYC_LABELS: Record<CoOwnerKycItem, string> = {
+  IDENTITY: 'Identity document verified',
+  PAN: 'PAN card verified',
+  ADDRESS: 'Proof of address verified',
+  PHOTO: 'Photo verified',
+};
+
+export function coOwnerKyc(
+  documents: ReadinessInput['documents'],
+): { item: CoOwnerKycItem; done: boolean }[] {
+  const verified = documents.filter((d) => d.status === 'VERIFIED');
+  return [
+    { item: 'IDENTITY', done: verified.some((d) => KYC_DOC_INFO[d.type].identity) },
+    { item: 'PAN', done: verified.some((d) => d.type === 'PAN') },
+    {
+      item: 'ADDRESS',
+      done: verified.some((d) => d.usedForAddress && KYC_DOC_INFO[d.type].canProveAddress),
+    },
+    { item: 'PHOTO', done: verified.some((d) => d.type === 'DRIVER_PHOTO') },
+  ];
+}
+
+/** The photo document type is shared; on a co-owner's file it is the co-owner's photo. */
+export function kycDocLabel(type: KycDocType, forCoOwner: boolean): string {
+  return forCoOwner && type === 'DRIVER_PHOTO' ? 'Co-owner photo' : KYC_DOC_INFO[type].label;
 }
 
 // ---------------------------------------------------------------------------

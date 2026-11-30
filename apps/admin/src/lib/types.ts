@@ -225,6 +225,27 @@ export interface DriverDetail {
   onboarding: Onboarding;
   code: string;
   referredBy: ReferredBy | null;
+  /** Founder, 30 Nov 2026: optional joint owner and payer. */
+  coOwner: (CoOwnerView & { documents: KycDoc[]; kyc: { item: string; done: boolean }[] }) | null;
+  /** Head office asked for a co-owner before approval. */
+  coOwnerRequired: boolean;
+  /** An agreement is in progress, so the co-owner cannot be changed. */
+  coOwnerLocked: boolean;
+}
+
+export interface CoOwnerView {
+  id: string;
+  name: string;
+  relationToDriver: string;
+  relative: { relation: 'SON_OF' | 'DAUGHTER_OF' | 'WIFE_OF'; name: string } | null;
+  phone: string;
+  email: string | null;
+  dateOfBirth: string | null;
+  addressLine: string;
+  area: string | null;
+  district: string;
+  state: string;
+  pinCode: string;
 }
 
 export interface PlanRef {
@@ -342,6 +363,7 @@ export interface AgreementDetail {
   number: string;
   state: string;
   driver: { id: string; name: string; phone: string; language: Lang };
+  coOwner: { id: string; name: string; relationToDriver: string; phone: string } | null;
   vehicle: {
     id: string;
     registration: string | null;

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -24,6 +25,8 @@ import {
 import { MAX_UPLOAD_BYTES } from '../files/file-storage';
 import {
   ApproveDriverDto,
+  CoOwnerDto,
+  CoOwnerRequiredDto,
   ConfirmPhoneCodeDto,
   CreateDriverDto,
   ListDriversQuery,
@@ -179,6 +182,41 @@ export class DriversController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return this.drivers.ownerConsentLink(id, staff, meta);
+  }
+
+  /** Adds the co-owner or corrects their details (founder, 30 Nov 2026). */
+  @Put('drivers/:id/co-owner')
+  @RequirePermissions('drivers.manage')
+  setCoOwner(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CoOwnerDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.drivers.setCoOwner(id, dto, staff, meta);
+  }
+
+  @Delete('drivers/:id/co-owner')
+  @RequirePermissions('drivers.manage')
+  removeCoOwner(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.drivers.removeCoOwner(id, staff, meta);
+  }
+
+  /** Head office asks for a co-owner before approval. */
+  @Post('drivers/:id/co-owner-required')
+  @HttpCode(200)
+  @RequirePermissions('drivers.approve')
+  coOwnerRequired(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CoOwnerRequiredDto,
+    @CurrentStaff() staff: AuthenticatedStaff,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.drivers.setCoOwnerRequired(id, dto.required, staff, meta);
   }
 
   @Post('drivers/:id/kyc')

@@ -19,7 +19,9 @@ import {
   MIN_DRIVER_AGE,
   OPEN_AGREEMENT_STATES,
   ageOn,
+  coOwnerKyc,
   docNumberProblem,
+  kycDocLabel,
   hasPermission,
   maskDocNumber,
   normaliseIndianMobile,
@@ -27,7 +29,7 @@ import {
   readiness,
   type KycDocType,
 } from '@voltneo/shared';
-import type { Driver, KycDocument, Prisma, Vehicle } from '../generated/prisma/client';
+import type { CoOwner, Driver, KycDocument, Prisma, Vehicle } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { KycCryptoService } from '../kyc/kyc-crypto.service';
@@ -42,6 +44,7 @@ import type { AuthenticatedStaff, RequestMeta } from '../common/decorators';
 import { dateOnly, istDate, parseDateOnly, serializable, type Tx } from '../common/util';
 import type {
   ApproveDriverDto,
+  CoOwnerDto,
   CreateDriverDto,
   ListDriversQuery,
   RejectDriverDto,
@@ -67,7 +70,12 @@ export interface Duplicate {
   detail: string;
 }
 
-type DriverFull = Driver & { kycDocuments: KycDocument[]; vehicles: Vehicle[] };
+type DriverFull = Driver & {
+  kycDocuments: KycDocument[];
+  vehicles: Vehicle[];
+  /** The current co-owner, if any (removed ones are not loaded). */
+  coOwners: CoOwner[];
+};
 
 const PLAN_SELECT = { id: true, code: true, nameEn: true, nameBn: true, nameHi: true } as const;
 function planView(p: { id: string; code: string; nameEn: string; nameBn: string; nameHi: string }) {
@@ -115,6 +123,15 @@ function checkAge(dob: string | null | undefined) {
   if (ageOn(dob, today) > 100) throw new BadRequestException('Check the date of birth');
 }
 
+function checkCoOwnerAge(dob: string) {
+  const today = istDate();
+  if (dob > today) throw new BadRequestException('Date of birth cannot be in the future');
+  if (ageOn(dob, today) < MIN_DRIVER_AGE) {
+    throw new BadRequestException(`The co-owner must be at least ${MIN_DRIVER_AGE} years old`);
+  }
+  if (ageOn(dob, today) > 100) throw new BadRequestException('Check the date of birth');
+}
+
 function possibleDuplicate(duplicates: Duplicate[]): ConflictException {
   return new ConflictException({
     message: 'This may be a duplicate. Check the matches, then confirm to save anyway.',
@@ -143,7 +160,7 @@ export class DriversService {
     return {
       id: d.id,
       type: d.type,
-      label: KYC_DOC_INFO[d.type].label,
+      label: kycDocLabel(d.type, !!d.coOwnerId),
       maskedNumber: maskDocNumber(d.type, d.numberLast4),
       fullNumberStored: !!d.numberEncrypted,
       usedForAddress: d.usedForAddress,
@@ -181,19 +198,36 @@ export class DriversService {
     };
   }
 
+  /** The driver's own documents, and the current co-owner's (founder, 30 Nov 2026). */
+  private splitDocs(d: DriverFull) {
+    const coOwner = d.coOwners[0] ?? null;
+    return {
+      coOwner,
+      own: d.kycDocuments.filter((k) => !k.coOwnerId),
+      coOwnerDocs: coOwner ? d.kycDocuments.filter((k) => k.coOwnerId === coOwner.id) : [],
+    };
+  }
+
   readinessOf(d: DriverFull) {
     const vehicle = d.vehicles.find((v) => v.isCurrent) ?? null;
+    const { coOwner, own, coOwnerDocs } = this.splitDocs(d);
+    const docInput = (k: KycDocument) => ({
+      type: k.type,
+      status: k.status,
+      usedForAddress: k.usedForAddress,
+    });
     return readiness({
       phoneVerified: !!d.phoneVerifiedAt,
       planChosen: !!d.planId,
       dateOfBirth: dateOnly(d.dateOfBirth),
       today: istDate(),
       nomineeRecorded: !!(d.nomineeName && d.nomineeRelation && d.nomineePhone),
-      documents: d.kycDocuments.map((k) => ({
-        type: k.type,
-        status: k.status,
-        usedForAddress: k.usedForAddress,
-      })),
+      documents: own.map(docInput),
+      coOwner: {
+        required: d.coOwnerRequired,
+        present: !!coOwner,
+        documents: coOwnerDocs.map(docInput),
+      },
       vehicle: vehicle
         ? {
             ownedByDriver: vehicle.ownedByDriver,
@@ -229,14 +263,38 @@ export class DriversService {
       planId: d.planId,
       phoneVerifiedAt: d.phoneVerifiedAt,
       approval: d.approval,
+      coOwnerRequired: d.coOwnerRequired,
       createdAt: d.createdAt,
       updatedAt: d.updatedAt,
+    };
+  }
+
+  private coOwnerFields(c: CoOwner) {
+    return {
+      id: c.id,
+      name: c.name,
+      relationToDriver: c.relationToDriver,
+      relative:
+        c.relativeRelation && c.relativeName
+          ? { relation: c.relativeRelation, name: c.relativeName }
+          : null,
+      phone: c.phone,
+      email: c.email,
+      dateOfBirth: dateOnly(c.dateOfBirth),
+      addressLine: c.addressLine,
+      area: c.area,
+      district: c.district,
+      state: c.state,
+      pinCode: c.pinCode,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
     };
   }
 
   readonly fullInclude = {
     kycDocuments: { orderBy: { createdAt: 'desc' } },
     vehicles: { orderBy: { createdAt: 'desc' } },
+    coOwners: { where: { removedAt: null } },
   } satisfies Prisma.DriverInclude;
 
   async list(q: ListDriversQuery) {
@@ -357,11 +415,21 @@ export class DriversService {
     const names = new Map(staff.map((s) => [s.id, s.name]));
     const current = d.vehicles.find((v) => v.isCurrent) ?? null;
     const readiness = this.readinessOf(d);
+    const { coOwner, own, coOwnerDocs } = this.splitDocs(d);
     return {
       ...this.driverFields(d),
       vehicle: current ? this.vehicleView(current) : null,
       previousVehicles: d.vehicles.filter((v) => !v.isCurrent).map((v) => this.vehicleView(v)),
-      documents: d.kycDocuments.map((k) => this.docView(k, names)),
+      documents: own.map((k) => this.docView(k, names)),
+      coOwner: coOwner
+        ? {
+            ...this.coOwnerFields(coOwner),
+            documents: coOwnerDocs.map((k) => this.docView(k, names)),
+            kyc: coOwnerKyc(coOwnerDocs),
+          }
+        : null,
+      /** The co-owner cannot be changed while an agreement is in progress. */
+      coOwnerLocked: d.agreements.length > 0,
       readiness,
       referredBy: referredByView(d),
       onboarding: {
@@ -397,7 +465,7 @@ export class DriversService {
         phones: [d.phone, d.altPhone].filter(Boolean) as string[],
         registration: current?.registration ?? null,
         chassis: current?.chassisNumber ?? null,
-        docIndexes: d.kycDocuments
+        docIndexes: [...own, ...coOwnerDocs]
           .filter((k) => k.numberIndex && k.status !== 'REJECTED')
           .map((k) => ({
             index: k.numberIndex!,
@@ -460,14 +528,18 @@ export class DriversService {
           status: { not: 'REJECTED' },
           numberIndex: { in: q.docIndexes.map((d) => d.index) },
         },
-        include: { driver: { select: { id: true, name: true } } },
+        include: {
+          driver: { select: { id: true, name: true } },
+          coOwner: { select: { name: true } },
+        },
       });
       for (const r of rows) {
+        const same = `Same ${KYC_DOC_INFO[r.type].label} (${maskDocNumber(r.type, r.numberLast4)})`;
         out.push({
           kind: 'document',
           driverId: r.driver.id,
           driverName: r.driver.name,
-          detail: `Same ${KYC_DOC_INFO[r.type].label} (${maskDocNumber(r.type, r.numberLast4)})`,
+          detail: r.coOwner ? `${same}, on the co-owner ${r.coOwner.name}` : same,
         });
       }
     }
@@ -1003,6 +1075,192 @@ export class DriversService {
   }
 
   // ---------------------------------------------------------------------------
+  // Co-owner (founder, 30 Nov 2026): a joint owner and payer who signs the
+  // agreement with the driver and is named on the ownership certificate.
+  // ---------------------------------------------------------------------------
+
+  /** The co-owner is a party to the agreement, so it is fixed while one is in progress. */
+  private async checkCoOwnerUnlocked(tx: Tx, driverId: string) {
+    const open = await this.openAgreement(tx, driverId);
+    if (open) {
+      throw new ConflictException({
+        message: `Agreement ${open.number} is in progress, so the co-owner cannot be changed`,
+        code: 'CO_OWNER_LOCKED',
+      });
+    }
+  }
+
+  /**
+   * Head office approved the driver with a different co-owner (or none), so the
+   * approval no longer holds: the driver waits for approval again (PROPOSED).
+   */
+  private async reopenApproval(
+    tx: Tx,
+    before: Driver,
+    reason: string,
+    actor: AuthenticatedStaff,
+    meta: RequestMeta,
+  ) {
+    if (before.approval !== 'APPROVED') return;
+    const after = await tx.driver.update({
+      where: { id: before.id },
+      data: { approval: 'AWAITING', approvalReason: reason, approvedById: null, approvedAt: null },
+    });
+    await this.audit.record(
+      {
+        actorType: 'STAFF',
+        actorId: actor.id,
+        action: 'driver.approval_reopened',
+        tableName: 'drivers',
+        recordId: before.id,
+        before: this.driverFields(before),
+        after: this.driverFields(after),
+        ip: meta.ip,
+        requestId: meta.requestId,
+      },
+      tx,
+    );
+  }
+
+  /** Adds the co-owner, or corrects their details. */
+  async setCoOwner(
+    driverId: string,
+    dto: CoOwnerDto,
+    actor: AuthenticatedStaff,
+    meta: RequestMeta,
+  ) {
+    checkRelative(dto.relativeRelation ?? null, dto.relativeName ?? null);
+    checkCoOwnerAge(dto.dateOfBirth);
+    const coPhone = phone(dto.phone, "Co-owner's phone")!;
+    await serializable(this.prisma, async (tx) => {
+      const driver = await tx.driver.findUnique({
+        where: { id: driverId },
+        include: { coOwners: { where: { removedAt: null } } },
+      });
+      if (!driver) throw new NotFoundException('Driver not found');
+      await this.checkCoOwnerUnlocked(tx, driverId);
+      const before = driver.coOwners[0] ?? null;
+      const data = {
+        name: dto.name,
+        relationToDriver: dto.relationToDriver,
+        relativeRelation: dto.relativeRelation ?? null,
+        relativeName: dto.relativeName ?? null,
+        phone: coPhone,
+        email: dto.email ?? null,
+        dateOfBirth: parseDateOnly(dto.dateOfBirth),
+        addressLine: dto.addressLine,
+        area: dto.area ?? null,
+        district: dto.district,
+        state: dto.state ?? 'West Bengal',
+        pinCode: dto.pinCode,
+      };
+      const after = before
+        ? await tx.coOwner.update({ where: { id: before.id }, data })
+        : await tx.coOwner.create({ data: { ...data, driverId, createdById: actor.id } });
+      // A new co-owner, or a new name, was not part of the approval.
+      if (!before || before.name !== after.name) {
+        await this.reopenApproval(
+          tx,
+          driver,
+          before
+            ? "The co-owner's name changed after approval"
+            : 'A co-owner was added after approval',
+          actor,
+          meta,
+        );
+      }
+      await this.audit.record(
+        {
+          actorType: 'STAFF',
+          actorId: actor.id,
+          action: before ? 'driver.co_owner_update' : 'driver.co_owner_add',
+          tableName: 'co_owners',
+          recordId: after.id,
+          before: before ? this.coOwnerFields(before) : undefined,
+          after: { driverId, ...this.coOwnerFields(after) },
+          ip: meta.ip,
+          requestId: meta.requestId,
+        },
+        tx,
+      );
+    });
+    return this.get(driverId);
+  }
+
+  /** Removes the co-owner. The record and their documents are kept. */
+  async removeCoOwner(driverId: string, actor: AuthenticatedStaff, meta: RequestMeta) {
+    await serializable(this.prisma, async (tx) => {
+      const driver = await tx.driver.findUnique({
+        where: { id: driverId },
+        include: { coOwners: { where: { removedAt: null } } },
+      });
+      if (!driver) throw new NotFoundException('Driver not found');
+      const current = driver.coOwners[0];
+      if (!current) throw new NotFoundException('This driver has no co-owner');
+      await this.checkCoOwnerUnlocked(tx, driverId);
+      await tx.coOwner.update({
+        where: { id: current.id },
+        data: { removedAt: new Date(), removedById: actor.id },
+      });
+      await this.reopenApproval(tx, driver, 'The co-owner was removed after approval', actor, meta);
+      await this.audit.record(
+        {
+          actorType: 'STAFF',
+          actorId: actor.id,
+          action: 'driver.co_owner_remove',
+          tableName: 'co_owners',
+          recordId: current.id,
+          before: { driverId, ...this.coOwnerFields(current) },
+          ip: meta.ip,
+          requestId: meta.requestId,
+        },
+        tx,
+      );
+    });
+    return this.get(driverId);
+  }
+
+  /** Head office asks for a co-owner before approval, or stops asking. */
+  async setCoOwnerRequired(
+    driverId: string,
+    required: boolean,
+    actor: AuthenticatedStaff,
+    meta: RequestMeta,
+  ) {
+    await serializable(this.prisma, async (tx) => {
+      const before = await tx.driver.findUnique({
+        where: { id: driverId },
+        include: { coOwners: { where: { removedAt: null } } },
+      });
+      if (!before) throw new NotFoundException('Driver not found');
+      if (before.coOwnerRequired === required) return;
+      await this.checkCoOwnerUnlocked(tx, driverId);
+      const after = await tx.driver.update({
+        where: { id: driverId },
+        data: { coOwnerRequired: required },
+      });
+      if (required && !before.coOwners.length) {
+        await this.reopenApproval(tx, before, 'Head office asked for a co-owner', actor, meta);
+      }
+      await this.audit.record(
+        {
+          actorType: 'STAFF',
+          actorId: actor.id,
+          action: required ? 'driver.co_owner_required' : 'driver.co_owner_not_required',
+          tableName: 'drivers',
+          recordId: driverId,
+          before: { coOwnerRequired: before.coOwnerRequired },
+          after: { coOwnerRequired: after.coOwnerRequired },
+          ip: meta.ip,
+          requestId: meta.requestId,
+        },
+        tx,
+      );
+    });
+    return this.get(driverId);
+  }
+
+  // ---------------------------------------------------------------------------
   // KYC documents
   // ---------------------------------------------------------------------------
 
@@ -1020,15 +1278,36 @@ export class DriversService {
       throw new BadRequestException(`${info.label} cannot be used as proof of address`);
     }
     const upload = checkUpload(file);
-    const driver = await this.prisma.driver.findUnique({ where: { id: driverId } });
+    const driver = await this.prisma.driver.findUnique({
+      where: { id: driverId },
+      include: { coOwners: { where: { removedAt: null } } },
+    });
     if (!driver) throw new NotFoundException('Driver not found');
+    const coOwner = driver.coOwners[0] ?? null;
+    if (dto.coOwner && !coOwner) {
+      throw new UnprocessableEntityException({
+        message: "Add the co-owner's details before their documents",
+        code: 'NO_CO_OWNER',
+      });
+    }
+    const coOwnerId = dto.coOwner ? coOwner!.id : null;
 
     const protectedNumber = info.hasNumber ? this.crypto.protect(dto.type, dto.number!) : null;
     if (protectedNumber) {
+      // The same number may not appear twice on one file, nor on both the
+      // driver and the co-owner.
       const own = await this.prisma.kycDocument.findFirst({
-        where: { driverId, numberIndex: protectedNumber.index, status: { not: 'REJECTED' } },
+        where: {
+          driverId,
+          numberIndex: protectedNumber.index,
+          status: { not: 'REJECTED' },
+          OR: [{ coOwnerId: null }, ...(coOwner ? [{ coOwnerId: coOwner.id }] : [])],
+        },
       });
-      if (own) throw new ConflictException(`This ${info.label} is already on the driver's file`);
+      if (own) {
+        const whose = own.coOwnerId ? "co-owner's" : "driver's";
+        throw new ConflictException(`This ${info.label} is already on the ${whose} file`);
+      }
       const duplicates = await this.findDuplicates(this.prisma, {
         driverId,
         docIndexes: [{ index: protectedNumber.index, type: dto.type }],
@@ -1047,6 +1326,7 @@ export class DriversService {
           numberLast4: protectedNumber?.last4 ?? null,
           numberIndex: protectedNumber?.index ?? null,
           usedForAddress: !!dto.usedForAddress,
+          coOwnerId,
           fileKey: key,
           fileName: upload.originalName,
           fileType: upload.mime,
@@ -1063,6 +1343,7 @@ export class DriversService {
           recordId: doc.id,
           after: {
             driverId,
+            coOwnerId: coOwnerId ?? undefined,
             type: doc.type,
             maskedNumber: maskDocNumber(doc.type, doc.numberLast4),
             usedForAddress: doc.usedForAddress,
@@ -1173,9 +1454,10 @@ export class DriversService {
     driverId: string,
     actor: AuthenticatedStaff,
     meta: RequestMeta,
+    coOwnerId: string | null = null,
   ): Promise<{ number: string | null; last4: string } | null> {
     const pan = await this.prisma.kycDocument.findFirst({
-      where: { driverId, type: 'PAN', status: 'VERIFIED' },
+      where: { driverId, coOwnerId, type: 'PAN', status: 'VERIFIED' },
       orderBy: { verifiedAt: 'desc' },
       select: { id: true, numberLast4: true, numberEncrypted: true },
     });
@@ -1189,7 +1471,12 @@ export class DriversService {
       action: 'kyc.number_revealed',
       tableName: 'kyc_documents',
       recordId: pan.id,
-      after: { driverId, type: 'PAN', purpose: 'agreement_print' },
+      after: {
+        driverId,
+        coOwnerId: coOwnerId ?? undefined,
+        type: 'PAN',
+        purpose: 'agreement_print',
+      },
       ip: meta.ip,
       requestId: meta.requestId,
     });

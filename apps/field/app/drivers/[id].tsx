@@ -4,12 +4,16 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   KYC_DOC_INFO,
   KYC_DOC_TYPES,
+  RELATIVE_RELATIONS,
   type AgreementState,
+  type CoOwnerKycItem,
   type DriverLanguage,
   type KycDocType,
   type OnboardingStage,
   type ReadinessItem,
+  type RelativeRelation,
 } from '@voltneo/shared';
+import { dmyToIso, isoToDmy, typeDate } from '@/dates';
 import { rupees } from '@/i18n';
 import { appendPhotos, type Photo } from '@/photos';
 import { PhoneCheck, PlanPicker, StageBadge, type ReferredBy } from '@/onboarding';
@@ -34,6 +38,32 @@ import {
   useLoad,
 } from '@/ui';
 
+interface KycDocView {
+  id: string;
+  type: KycDocType;
+  maskedNumber: string | null;
+  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  rejectionReason: string | null;
+}
+
+/** Founder, 30 Nov 2026: an optional joint owner and payer. */
+interface CoOwnerView {
+  id: string;
+  name: string;
+  relationToDriver: string;
+  relative: { relation: RelativeRelation; name: string } | null;
+  phone: string;
+  email: string | null;
+  dateOfBirth: string | null;
+  addressLine: string;
+  area: string | null;
+  district: string;
+  state: string;
+  pinCode: string;
+  documents: KycDocView[];
+  kyc: { item: CoOwnerKycItem; done: boolean }[];
+}
+
 interface DriverDetail {
   id: string;
   name: string;
@@ -42,14 +72,13 @@ interface DriverDetail {
   addressLine: string;
   area: string | null;
   district: string;
+  state: string;
+  pinCode: string;
+  coOwner: CoOwnerView | null;
+  coOwnerRequired: boolean;
+  coOwnerLocked: boolean;
   vehicle: { registration: string | null; ownedByDriver: boolean } | null;
-  documents: {
-    id: string;
-    type: KycDocType;
-    maskedNumber: string | null;
-    status: 'PENDING' | 'VERIFIED' | 'REJECTED';
-    rejectionReason: string | null;
-  }[];
+  documents: KycDocView[];
   readiness: { ready: boolean; items: { item: ReadinessItem; done: boolean; applies: boolean }[] };
   language: DriverLanguage;
   code: string;
@@ -71,7 +100,8 @@ interface AgreementRow {
 }
 
 export default function DriverPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // coOwner=1: registration said there is a co-owner, so the form opens at once.
+  const { id, coOwner: askCoOwner } = useLocalSearchParams<{ id: string; coOwner?: string }>();
   const { t, api, labels, can } = useSession();
   const driver = useLoad(() => api.get<DriverDetail>(`/v1/drivers/${id}`), [api, id]);
   const agreements = useLoad(
@@ -153,26 +183,7 @@ export default function DriverPage() {
 
           <Card>
             <H2>{t('documents')}</H2>
-            {d.documents.map((doc) => (
-              <View key={doc.id} style={{ gap: 2, paddingVertical: 4 }}>
-                <Body>
-                  {labels.doc[doc.type]}
-                  {doc.maskedNumber ? ` · ${doc.maskedNumber}` : ''}
-                </Body>
-                <View>
-                  {doc.status === 'VERIFIED' ? (
-                    <Badge tone="success" text={t('docVerified')} />
-                  ) : doc.status === 'REJECTED' ? (
-                    <Badge
-                      tone="danger"
-                      text={t('docRejected', { reason: doc.rejectionReason ?? '' })}
-                    />
-                  ) : (
-                    <Badge tone="warn" text={t('docPending')} />
-                  )}
-                </View>
-              </View>
-            ))}
+            <DocList docs={d.documents} />
             {can('drivers.manage') &&
               (adding ? (
                 <AddDocument
@@ -196,18 +207,344 @@ export default function DriverPage() {
                 />
               ))}
           </Card>
+
+          <CoOwnerCard
+            d={d}
+            startOpen={askCoOwner === '1'}
+            onSaved={async (text) => {
+              setMessage(text);
+              await driver.reload();
+            }}
+          />
         </>
       )}
     </Screen>
   );
 }
 
+function DocList({ docs, forCoOwner = false }: { docs: KycDocView[]; forCoOwner?: boolean }) {
+  const { t, labels } = useSession();
+  return (
+    <>
+      {docs.map((doc) => (
+        <View key={doc.id} style={{ gap: 2, paddingVertical: 4 }}>
+          <Body>
+            {forCoOwner && doc.type === 'DRIVER_PHOTO' ? t('coOwnerPhoto') : labels.doc[doc.type]}
+            {doc.maskedNumber ? ` · ${doc.maskedNumber}` : ''}
+          </Body>
+          <View>
+            {doc.status === 'VERIFIED' ? (
+              <Badge tone="success" text={t('docVerified')} />
+            ) : doc.status === 'REJECTED' ? (
+              <Badge tone="danger" text={t('docRejected', { reason: doc.rejectionReason ?? '' })} />
+            ) : (
+              <Badge tone="warn" text={t('docPending')} />
+            )}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+const KYC_ITEM_KEYS = {
+  IDENTITY: 'coOwnerKycIdentity',
+  PAN: 'coOwnerKycPan',
+  ADDRESS: 'coOwnerKycAddress',
+  PHOTO: 'coOwnerKycPhoto',
+} as const;
+
+/**
+ * Founder, 30 Nov 2026: a co-owner signs the agreement with the driver, pays
+ * with them and is named on the ownership certificate. Their documents are
+ * checked by head office like the driver's.
+ */
+function CoOwnerCard({
+  d,
+  startOpen,
+  onSaved,
+}: {
+  d: DriverDetail;
+  startOpen: boolean;
+  onSaved: (text: string) => Promise<void>;
+}) {
+  const { t, api, can } = useSession();
+  const co = d.coOwner;
+  const editable = can('drivers.manage') && !d.coOwnerLocked;
+  const [editing, setEditing] = useState(startOpen && !co && editable);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  return (
+    <Card>
+      <H2>{t('coOwner')}</H2>
+      <Muted>{t('coOwnerAbout')}</Muted>
+      {!co && d.coOwnerRequired && <Notice tone="warn">{t('coOwnerRequiredNote')}</Notice>}
+      {d.coOwnerLocked && <Muted>{t('coOwnerLockedNote')}</Muted>}
+      {editing ? (
+        <CoOwnerForm
+          d={d}
+          onCancel={() => setEditing(false)}
+          onSaved={async () => {
+            setEditing(false);
+            await onSaved(t('coOwnerSaved'));
+          }}
+        />
+      ) : co ? (
+        <>
+          <Body style={{ fontWeight: '700' }}>
+            {co.name} ({co.relationToDriver})
+          </Body>
+          <Muted>
+            {co.phone} · {[co.addressLine, co.area, co.district].filter(Boolean).join(', ')}
+          </Muted>
+          {co.kyc.map((k) => (
+            <Body key={k.item}>
+              {k.done ? '✓' : '○'} {t(KYC_ITEM_KEYS[k.item])}
+            </Body>
+          ))}
+          <H2>{t('coOwnerDocuments')}</H2>
+          <DocList docs={co.documents} forCoOwner />
+          {can('drivers.manage') &&
+            (adding ? (
+              <AddDocument
+                driverId={d.id}
+                forCoOwner
+                onDone={async () => {
+                  setAdding(false);
+                  await onSaved(t('uploaded'));
+                }}
+                onCancel={() => setAdding(false)}
+              />
+            ) : (
+              <Button
+                testID="add-co-owner-document"
+                title={t('addDocument')}
+                variant="secondary"
+                onPress={() => setAdding(true)}
+              />
+            ))}
+          {editable && !adding && (
+            <>
+              <Button
+                title={t('editCoOwner')}
+                variant="secondary"
+                onPress={() => setEditing(true)}
+              />
+              {removing ? (
+                <>
+                  <Notice tone="warn">{t('removeCoOwnerConfirm', { name: co.name })}</Notice>
+                  <ErrorNotice error={error} />
+                  <Button
+                    title={t('removeCoOwner')}
+                    variant="danger"
+                    busy={busy}
+                    onPress={() =>
+                      void (async () => {
+                        setBusy(true);
+                        setError(null);
+                        try {
+                          await api.delete(`/v1/drivers/${d.id}/co-owner`);
+                          setRemoving(false);
+                          await onSaved(t('coOwnerRemoved'));
+                        } catch (err) {
+                          setError(err);
+                        } finally {
+                          setBusy(false);
+                        }
+                      })()
+                    }
+                  />
+                  <Button
+                    title={t('cancel')}
+                    variant="secondary"
+                    onPress={() => setRemoving(false)}
+                  />
+                </>
+              ) : (
+                <Button
+                  title={t('removeCoOwner')}
+                  variant="secondary"
+                  onPress={() => setRemoving(true)}
+                />
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <Muted>{t('coOwnerNone')}</Muted>
+          {editable && (
+            <Button
+              testID="add-co-owner"
+              title={t('addCoOwner')}
+              variant={d.coOwnerRequired ? 'primary' : 'secondary'}
+              onPress={() => setEditing(true)}
+            />
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function CoOwnerForm({
+  d,
+  onSaved,
+  onCancel,
+}: {
+  d: DriverDetail;
+  onSaved: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t, api, labels } = useSession();
+  const co = d.coOwner;
+  const [f, setF] = useState({
+    name: co?.name ?? '',
+    relationToDriver: co?.relationToDriver ?? '',
+    relativeName: co?.relative?.name ?? '',
+    phone: co?.phone.replace(/^\+91/, '') ?? '',
+    email: co?.email ?? '',
+    dateOfBirth: isoToDmy(co?.dateOfBirth),
+    addressLine: co?.addressLine ?? '',
+    area: co?.area ?? '',
+    district: co?.district ?? d.district,
+    state: co?.state ?? d.state,
+    pinCode: co?.pinCode ?? '',
+  });
+  const [relation, setRelation] = useState<RelativeRelation | null>(co?.relative?.relation ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const dob = f.dateOfBirth ? dmyToIso(f.dateOfBirth) : null;
+  return (
+    <View style={{ gap: 10 }}>
+      {d.onboarding.approval === 'APPROVED' && (
+        <Notice tone="warn">{t('coOwnerReapproval')}</Notice>
+      )}
+      <Field label={t('name')} value={f.name} onChangeText={set('name')} autoCapitalize="words" />
+      <Field
+        label={t('coOwnerRelation')}
+        value={f.relationToDriver}
+        onChangeText={set('relationToDriver')}
+        autoCapitalize="words"
+      />
+      <Field
+        label={t('phone')}
+        value={f.phone}
+        onChangeText={set('phone')}
+        keyboardType="phone-pad"
+      />
+      <Field
+        label={`${t('email')} ${t('optional')}`}
+        value={f.email}
+        onChangeText={set('email')}
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
+      <Field
+        label={t('dateOfBirth')}
+        value={f.dateOfBirth}
+        onChangeText={(v) => setF((x) => ({ ...x, dateOfBirth: typeDate(v) }))}
+        keyboardType="number-pad"
+        placeholder="31-01-1990"
+        maxLength={10}
+      />
+      {f.dateOfBirth.length === 10 && !dob && <Notice tone="danger">{t('dobInvalid')}</Notice>}
+      <Choice
+        label={`${t('relativeRelation')} ${t('optional')}`}
+        value={relation}
+        onChange={setRelation}
+        options={RELATIVE_RELATIONS.map((r) => ({ value: r, label: labels.relative[r] }))}
+      />
+      {relation && (
+        <Field
+          label={t('relativeName')}
+          value={f.relativeName}
+          onChangeText={set('relativeName')}
+        />
+      )}
+      <Button
+        title={t('sameAddressAsDriver')}
+        variant="secondary"
+        onPress={() =>
+          setF((x) => ({
+            ...x,
+            addressLine: d.addressLine,
+            area: d.area ?? '',
+            district: d.district,
+            state: d.state,
+            pinCode: d.pinCode,
+          }))
+        }
+      />
+      <Field label={t('addressLine')} value={f.addressLine} onChangeText={set('addressLine')} />
+      <Field label={`${t('area')} ${t('optional')}`} value={f.area} onChangeText={set('area')} />
+      <Field label={t('district')} value={f.district} onChangeText={set('district')} />
+      <Field
+        label={t('pinCode')}
+        value={f.pinCode}
+        onChangeText={set('pinCode')}
+        keyboardType="number-pad"
+        maxLength={6}
+      />
+      <ErrorNotice error={error} />
+      <Button
+        testID="save-co-owner"
+        title={t('save')}
+        busy={busy}
+        disabled={
+          f.name.trim().length < 2 ||
+          f.relationToDriver.trim().length < 2 ||
+          !dob ||
+          f.addressLine.trim().length < 3 ||
+          !/^[1-9]\d{5}$/.test(f.pinCode) ||
+          (!!relation && f.relativeName.trim().length < 2)
+        }
+        onPress={() =>
+          void (async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await api.put(`/v1/drivers/${d.id}/co-owner`, {
+                name: f.name,
+                relationToDriver: f.relationToDriver,
+                relativeRelation: relation,
+                relativeName: relation ? f.relativeName.trim() : null,
+                phone: f.phone,
+                email: f.email.trim() || null,
+                dateOfBirth: dob,
+                addressLine: f.addressLine,
+                area: f.area || null,
+                district: f.district,
+                state: f.state,
+                pinCode: f.pinCode,
+              });
+              await onSaved();
+            } catch (err) {
+              setError(err);
+            } finally {
+              setBusy(false);
+            }
+          })()
+        }
+      />
+      <Button title={t('cancel')} variant="secondary" onPress={onCancel} />
+    </View>
+  );
+}
+
 function AddDocument({
   driverId,
+  forCoOwner = false,
   onDone,
   onCancel,
 }: {
   driverId: string;
+  /** The document goes on the co-owner's file (founder, 30 Nov 2026). */
+  forCoOwner?: boolean;
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -228,7 +565,10 @@ function AddDocument({
           setType(v);
           if (!KYC_DOC_INFO[v].canProveAddress) setAddress(false);
         }}
-        options={KYC_DOC_TYPES.map((k) => ({ value: k, label: labels.doc[k] }))}
+        options={KYC_DOC_TYPES.map((k) => ({
+          value: k,
+          label: forCoOwner && k === 'DRIVER_PHOTO' ? t('coOwnerPhoto') : labels.doc[k],
+        }))}
       />
       {info.hasNumber && (
         <Field
@@ -257,6 +597,7 @@ function AddDocument({
               form.append('type', type);
               if (info.hasNumber) form.append('number', number.trim());
               if (address) form.append('usedForAddress', 'true');
+              if (forCoOwner) form.append('coOwner', 'true');
               await appendPhotos(form, 'file', photos);
               await api.upload(`/v1/drivers/${driverId}/kyc`, form);
               onDone();
@@ -316,6 +657,9 @@ function OnboardingCard({ d, onSaved }: { d: DriverDetail; onSaved: (text: strin
       )}
       {o.approval === 'REJECTED' && o.approvalReason && (
         <Notice tone="danger">{t('rejectedReason', { reason: o.approvalReason })}</Notice>
+      )}
+      {o.approval === 'AWAITING' && o.approvalReason && (
+        <Notice tone="warn">{t('approveAgainReason', { reason: o.approvalReason })}</Notice>
       )}
       <ErrorNotice error={error} />
       {editable ? (

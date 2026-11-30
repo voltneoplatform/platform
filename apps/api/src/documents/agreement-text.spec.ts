@@ -81,3 +81,32 @@ describe('agreement text (founder decisions T106)', () => {
     expect(all).not.toMatch(/\b3th\b/);
   });
 });
+
+describe('co-owner clause (founder, 30 Nov 2026)', () => {
+  const values = {
+    graceDays: 3,
+    lateFee: '₹100',
+    lateFeeCapDays: 30,
+    lateFeeCap: '₹3,000',
+    recoveryAfterDays: 30,
+    serviceHours: 48,
+    headOfficeAddress: 'Head Office, Kolkata',
+  };
+  const numbers = (v: Parameters<typeof agreementParts>[0]) =>
+    agreementParts(v)[0]!.clauses.map((c) => c.no);
+
+  it('is printed only when there is a co-owner', () => {
+    expect(numbers(values)).not.toContain('A8');
+    expect(numbers({ ...values, coOwnerName: null })).not.toContain('A8');
+    expect(numbers({ ...values, coOwnerName: 'Mita Das' }).at(-1)).toBe('A8');
+  });
+
+  it('makes both responsible for every payment and joint owners at the end', () => {
+    const a8 = agreementParts({ ...values, coOwnerName: 'Mita Das' })[0]!.clauses.at(-1)!;
+    const text = a8.blocks.map(flat).join(' ');
+    expect(text).toContain('Mita Das (the Co-owner)');
+    expect(text).toMatch(/each responsible for the whole of the Down Payment, every Instalment/);
+    expect(text).toMatch(/property of the Driver and the Co-owner together/);
+    expect(text).not.toContain('[to be confirmed');
+  });
+});
