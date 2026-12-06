@@ -11,9 +11,24 @@ SERVER_IP=$(lsl get-static-ip --static-ip-name "$STATIC_IP" | jq -r .staticIp.ip
 ssh_open
 wait_for 120 "SSH to the server" remote true
 
+# The repository is public, so run notices are too: hide personal data and
+# links before showing anything (security review, 6 Dec 2026, T151). Emails,
+# phone numbers, IP addresses, sign-in tokens and file/payment links.
+redact() {
+  sed -E \
+    -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/[email]/g' \
+    -e 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[token]/g' \
+    -e 's#/v1/files/[^ "?]+#/v1/files/[link]#g' \
+    -e 's#/(p|autopay)/[A-Za-z0-9]{8}#/\1/[code]#g' \
+    -e 's/(\+?91[ -]?)?[6-9][0-9]{4}[ -]?[0-9]{5}/[phone]/g' \
+    -e 's/([0-9]{1,3}\.){3}[0-9]{1,3}/[ip]/g' \
+    -e 's/([0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}/[ip]/g'
+}
+
 # show <title> <text>: up to 10 notices of ~3,000 characters each.
 show() {
-  local title=$1 text=$2 i=0
+  local title=$1 text i=0
+  text=$(redact <<<"$2")
   while [ -n "$text" ] && [ $i -lt 10 ]; do
     i=$((i + 1))
     echo "::notice title=$title ($i)::$(head -c 3000 <<<"$text" | tr '\n' '¶' | sed 's/¶/ ¶ /g')"

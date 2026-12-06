@@ -8,6 +8,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { SignInLimits } from '../auth/sign-in-limits';
+import { maskPhone } from '../common/util';
 import { normaliseIndianMobile, type DriverLanguage } from '@voltneo/shared';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -36,6 +38,7 @@ export class PhoneChecksService {
   private readonly logger = new Logger(PhoneChecksService.name);
 
   constructor(
+    private readonly limits: SignInLimits,
     private readonly prisma: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(DRIVER_CODE_SENDER) private readonly sender: DriverCodeSender,
@@ -74,6 +77,12 @@ export class PhoneChecksService {
       });
     }
     if (email && !EMAIL.test(email)) throw new BadRequestException('Enter a valid email address');
+    if (await this.limits.blocked(`register:${phone}`)) {
+      throw new HttpException(
+        'Too many wrong codes for this number today. Try again tomorrow.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const now = this.clock.now();
     const latest = await this.prisma.driverPhoneCheck.findFirst({
       where: { phone },
@@ -110,7 +119,7 @@ export class PhoneChecksService {
         email: viaEmail ? email : null,
       });
     } catch (err) {
-      this.logger.error(`Registration code delivery failed for ${phone}`, err as Error);
+      this.logger.error(`Registration code delivery failed for ${maskPhone(phone)}`, err as Error);
       throw new HttpException(
         'Could not send the code. Try again shortly.',
         HttpStatus.SERVICE_UNAVAILABLE,
@@ -132,15 +141,20 @@ export class PhoneChecksService {
       throw new UnprocessableEntityException(BAD_CODE);
     }
     if (c.verifiedAt) return { checkId: c.id, phone: c.phone, confirmed: true as const };
+    if (await this.limits.blocked(`register:${c.phone}`)) {
+      throw new UnprocessableEntityException(BAD_CODE);
+    }
     const counted = await this.prisma.driverPhoneCheck.updateMany({
       where: { id: c.id, verifiedAt: null, attempts: { lt: this.config.otpMaxAttempts } },
       data: { attempts: { increment: 1 } },
     });
     if (counted.count === 0) throw new UnprocessableEntityException(BAD_CODE);
     if (!safeEqualHex(c.codeHash, hashOtp(this.config.otpHashSecret, c.id, code))) {
+      await this.limits.failed(`register:${c.phone}`, null);
       throw new UnprocessableEntityException(BAD_CODE);
     }
     await this.prisma.driverPhoneCheck.update({ where: { id: c.id }, data: { verifiedAt: now } });
+    await this.limits.succeeded(`register:${c.phone}`);
     return { checkId: c.id, phone: c.phone, confirmed: true as const };
   }
 

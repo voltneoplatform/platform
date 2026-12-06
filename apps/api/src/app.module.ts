@@ -26,6 +26,7 @@ import { DriverAuthModule } from './driver-auth/driver-auth.module';
 import { MeModule } from './me/me.module';
 import { AutopayModule } from './autopay/autopay.module';
 import { HealthController } from './health/health.controller';
+import { SignInLimitsModule } from './auth/sign-in-limits';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { HealthController } from './health/health.controller';
     }),
     PrismaModule,
     AuditModule,
+    SignInLimitsModule,
     AuthModule,
     StaffModule,
     FilesModule,

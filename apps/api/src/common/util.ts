@@ -48,3 +48,9 @@ export async function serializable<T>(
     }
   }
 }
+
+/** For logs: a phone number with only its last 4 digits (logs can be shown in diagnostics). */
+export function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 4 ? `xxxxxx${digits.slice(-4)}` : 'xxxx';
+}
