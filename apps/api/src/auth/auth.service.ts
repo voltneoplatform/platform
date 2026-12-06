@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
+import { SignInLimits } from './sign-in-limits';
 import {
   ROLE_PERMISSIONS,
   hasPermission,
@@ -75,6 +76,7 @@ export class AuthService {
     private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(OTP_SENDER) private readonly sender: OtpSender,
+    private readonly limits: SignInLimits,
   ) {}
 
   private async findStaff(
@@ -115,6 +117,8 @@ export class AuthService {
     const found = await this.findStaff(identifier);
     if (!found?.staff || found.staff.status !== 'ACTIVE') return answer;
     const { staff } = found;
+    // Too many wrong codes today: nothing is sent, and the reply stays the same (T151).
+    if (await this.limits.blocked(`staff:${staff.id}`)) return answer;
     let { channel, destination } = found;
     if (byEmailInstead) {
       // No email on the account: nothing is sent, and the reply stays the same.
@@ -178,6 +182,7 @@ export class AuthService {
       orderBy: { createdAt: 'desc' },
     });
     if (!challenge) throw new UnauthorizedException(BAD_CODE);
+    if (await this.limits.blocked(`staff:${staff.id}`)) throw new UnauthorizedException(BAD_CODE);
 
     // Count the attempt atomically before checking, so parallel guesses cannot exceed the limit.
     const counted = await this.prisma.otpChallenge.updateMany({
@@ -205,6 +210,7 @@ export class AuthService {
       throw new ForbiddenException('Your role uses the Field App, not the admin panel.');
     }
     if (!ok) {
+      await this.limits.failed(`staff:${staff.id}`, meta.ip);
       await this.audit.record({
         actorType: 'STAFF',
         actorId: staff.id,
@@ -223,6 +229,7 @@ export class AuthService {
       data: { consumedAt: new Date() },
     });
     if (consumed.count === 0) throw new UnauthorizedException(BAD_CODE);
+    await this.limits.succeeded(`staff:${staff.id}`);
 
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.staffUser.update({

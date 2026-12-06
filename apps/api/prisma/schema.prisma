@@ -70,6 +70,18 @@ model StaffUser {
   @@map("staff_users")
 }
 
+/// Wrong sign-in codes, kept 24 hours for the daily cap (T151). Subject is
+/// staff:<id>, driver:<phone> or register:<phone>.
+model SignInFailure {
+  id      String   @id @default(uuid()) @db.Uuid
+  subject String
+  ip      String?
+  at      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([subject, at])
+  @@map("sign_in_failures")
+}
+
 /// One-time passwords for staff login. Only a hash of the code is stored.
 model OtpChallenge {
   id          String     @id @default(uuid()) @db.Uuid

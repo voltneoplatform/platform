@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
+import { SignInLimits } from '../auth/sign-in-limits';
+import { maskPhone } from '../common/util';
 import { DRIVER_LANGUAGES, normaliseIndianMobile, type DriverLanguage } from '@voltneo/shared';
 import { APP_CONFIG, type AppConfig } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -70,6 +72,7 @@ export class DriverAuthService {
   private readonly logger = new Logger(DriverAuthService.name);
 
   constructor(
+    private readonly limits: SignInLimits,
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
@@ -114,6 +117,8 @@ export class DriverAuthService {
     }
     const drivers = await this.drivers(phone);
     if (!drivers.length) return answer;
+    // Too many wrong codes today: nothing is sent, and the reply stays the same (T151).
+    if (await this.limits.blocked(`driver:${phone}`)) return answer;
 
     const latest = await this.prisma.driverOtpChallenge.findFirst({
       where: { phone },
@@ -156,7 +161,7 @@ export class DriverAuthService {
         email: drivers.find((d) => d.email)?.email ?? null,
       });
     } catch (err) {
-      this.logger.error(`Driver code delivery failed for ${phone}`, err as Error);
+      this.logger.error(`Driver code delivery failed for ${maskPhone(phone)}`, err as Error);
       throw new HttpException(
         'Could not send the code. Try again shortly.',
         HttpStatus.SERVICE_UNAVAILABLE,
@@ -173,6 +178,7 @@ export class DriverAuthService {
       orderBy: { createdAt: 'desc' },
     });
     if (!challenge) throw new UnauthorizedException(BAD_CODE);
+    if (await this.limits.blocked(`driver:${phone}`)) throw new UnauthorizedException(BAD_CODE);
     const counted = await this.prisma.driverOtpChallenge.updateMany({
       where: { id: challenge.id, consumedAt: null, attempts: { lt: this.config.otpMaxAttempts } },
       data: { attempts: { increment: 1 } },
@@ -188,12 +194,16 @@ export class DriverAuthService {
       challenge.codeHash,
       hashOtp(this.config.otpHashSecret, challenge.id, code),
     );
-    if (!ok) throw new UnauthorizedException(BAD_CODE);
+    if (!ok) {
+      await this.limits.failed(`driver:${phone}`, meta.ip);
+      throw new UnauthorizedException(BAD_CODE);
+    }
     const consumed = await this.prisma.driverOtpChallenge.updateMany({
       where: { id: challenge.id, consumedAt: null },
       data: { consumedAt: now },
     });
     if (consumed.count === 0) throw new UnauthorizedException(BAD_CODE);
+    await this.limits.succeeded(`driver:${phone}`);
 
     const drivers = await this.drivers(phone);
     if (!drivers.length) throw new UnauthorizedException(BAD_CODE);

@@ -63,6 +63,8 @@ export interface AppConfig {
   otpTtlSeconds: number;
   otpMaxAttempts: number;
   otpResendCooldownSeconds: number;
+  /** Wrong sign-in codes allowed per account in 24 hours before codes stop (T151). */
+  signInFailureLimit: number;
   otpDelivery: OtpDelivery;
   adminOrigin: string;
   /** Development only: more browser origins allowed to call the API (the Field App's web preview). */
@@ -307,6 +309,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     otpTtlSeconds: int(env, 'OTP_TTL_SECONDS', 300, 60),
     otpMaxAttempts: int(env, 'OTP_MAX_ATTEMPTS', 5),
     otpResendCooldownSeconds: int(env, 'OTP_RESEND_COOLDOWN_SECONDS', 30, 0),
+    signInFailureLimit: int(env, 'SIGN_IN_FAILURE_LIMIT', 10, 3),
     otpDelivery,
     adminOrigin: env.ADMIN_ORIGIN ?? 'http://localhost:3000',
     extraOrigins,

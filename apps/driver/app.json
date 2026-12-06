@@ -17,7 +17,8 @@
       },
       "permissions": [],
       "blockedPermissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false
     },
     "web": {
       "favicon": "./assets/favicon.png",
